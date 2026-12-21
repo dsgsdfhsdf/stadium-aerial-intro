@@ -1,0 +1,1923 @@
+<!DOCTYPE html>
+<html lang="ko" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>홈구장 항공뷰 인트로 생성기 v8.7.8 | Hybrid Fast MP4 v2</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%2310b981'/%3E%3Cstop offset='100%25' stop-color='%2306b6d4'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='14' fill='url(%23g)'/%3E%3Ccircle cx='32' cy='32' r='18' fill='none' stroke='%23020409' stroke-width='4'/%3E%3Cellipse cx='32' cy='32' rx='9' ry='18' fill='none' stroke='%23020409' stroke-width='3'/%3E%3Cline x1='14' y1='32' x2='50' y2='32' stroke='%23020409' stroke-width='3'/%3E%3C/svg%3E" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800;900&family=Noto+Sans+KR:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/cesium@1.120.0/Build/Cesium/Cesium.js"></script>
+  <link href="https://cdn.jsdelivr.net/npm/cesium@1.120.0/Build/Cesium/Widgets/widgets.css" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.3/build/mp4-muxer.min.js"></script>
+  <style>
+    html, body { margin:0; padding:0; width:100%; height:100%; overflow:hidden; background:#020409; font-family:'Noto Sans KR',sans-serif; color:#f1f5f9; user-select:none; }
+    #cesiumContainer { position:fixed; inset:0; width:100vw; height:100vh; z-index:1; }
+    .cesium-viewer-bottom { opacity:0.35; transition:opacity .2s; z-index:5; }
+    .cesium-viewer-bottom:hover { opacity:0.85; }
+    #overlayCanvas { position:fixed; inset:0; width:100vw; height:100vh; z-index:10; pointer-events:none; }
+    .custom-scroll::-webkit-scrollbar { width:5px; }
+    .custom-scroll::-webkit-scrollbar-track { background:rgba(15,23,42,.3); }
+    .custom-scroll::-webkit-scrollbar-thumb { background:rgba(51,65,85,.85); border-radius:9999px; }
+    .custom-scroll::-webkit-scrollbar-thumb:hover { background:rgba(16,185,129,.65); }
+    input[type="range"] { -webkit-appearance:none; appearance:none; background:rgba(30,41,59,.95); height:5px; border-radius:9999px; outline:none; }
+    input[type="range"]::-webkit-slider-thumb { -webkit-appearance:none; appearance:none; width:13px; height:13px; border-radius:50%; background:#10b981; cursor:pointer; border:2px solid #ecfdf5; box-shadow:0 0 8px rgba(16,185,129,.55); }
+    #timelineScrubber::-webkit-slider-thumb { width:16px; height:16px; background:#38bdf8; border:2px solid #fff; box-shadow:0 0 10px rgba(56,189,248,.85); }
+  </style>
+</head>
+<body class="bg-[#020409] text-slate-100">
+
+  <!-- 3D Viewport & 2D Overlay -->
+  <div id="cesiumContainer"></div>
+  <canvas id="overlayCanvas"></canvas>
+  <canvas id="recordCanvas" class="hidden"></canvas>
+
+  <!-- Top-Right FPS & Recording Badges -->
+  <div class="fixed top-4 right-4 z-30 flex items-center gap-2">
+    <div id="recordingBadge" class="hidden items-center gap-2 px-3 py-1.5 rounded-xl bg-red-950/90 border border-red-500/70 backdrop-blur-md text-xs font-bold text-red-100 shadow-xl">
+      <span class="w-2 h-2 rounded-full bg-red-500 animate-pulse"></span><span id="recordingBadgeText">실시간 MP4 녹화 중...</span>
+    </div>
+    <div id="fpsBadge" class="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[#0b0f19]/85 border border-slate-700/80 backdrop-blur-md text-[11px] font-mono font-bold shadow-lg">
+      <span id="fpsDot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
+      <span id="fpsText" class="text-emerald-300">60 FPS</span>
+    </div>
+  </div>
+
+  <!-- Top-Left Show UI Button (Cinema Mode) -->
+  <button id="showUiBtn" class="fixed top-4 left-4 z-30 hidden items-center gap-2 px-3.5 py-2 rounded-xl bg-[#0b0f19]/85 hover:bg-[#0b0f19] border border-slate-700/80 backdrop-blur-md text-xs font-semibold text-slate-200 shadow-lg cursor-pointer">
+    <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/></svg>
+    <span>UI 보기 (ESC)</span>
+  </button>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed top-16 right-4 z-40 transform -translate-y-24 opacity-0 transition-all duration-300 px-4 py-2.5 rounded-xl bg-[#0b0f19]/95 border border-slate-700/80 backdrop-blur-md shadow-2xl text-xs font-medium text-slate-100 flex items-center gap-2.5 max-w-xs pointer-events-none">
+    <span id="toastIcon" class="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>
+    <span id="toastMsg">알림</span>
+  </div>
+
+  <!-- GitHub Auto-Update Modal -->
+  <div id="updateModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4">
+    <div class="w-full max-w-md rounded-2xl bg-[#0b0f19]/95 border border-emerald-500/45 shadow-2xl p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <span class="w-3 h-3 rounded-full bg-emerald-400 animate-pulse"></span>
+          <h2 class="text-sm font-extrabold text-white">새 버전 업데이트 안내</h2>
+        </div>
+        <span id="updateVersionBadge" class="px-2 py-0.5 rounded-md bg-emerald-500/20 border border-emerald-500/40 font-mono text-[11px] font-bold text-emerald-300">v8.7.8 → v8.7.9</span>
+      </div>
+      <div id="updateReleaseTitle" class="text-xs font-bold text-cyan-300"></div>
+      <div class="space-y-1.5">
+        <div class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">업데이트 내역</div>
+        <pre id="updateReleaseNotes" class="max-h-48 overflow-y-auto custom-scroll p-3 rounded-xl bg-slate-900/90 border border-slate-800 text-[11px] text-slate-200 whitespace-pre-wrap font-sans leading-relaxed"></pre>
+      </div>
+      <div class="flex items-center justify-end gap-2 pt-1">
+        <button id="updateLaterBtn" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-300 cursor-pointer">나중에 하기</button>
+        <button id="updateDownloadBtn" class="px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 hover:from-emerald-400 hover:to-cyan-400 text-xs font-extrabold text-slate-950 shadow-lg shadow-emerald-500/20 cursor-pointer">지금 업데이트 다운로드</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Offline Render Progress Modal -->
+  <div id="renderModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4">
+    <div class="w-full max-w-md rounded-2xl bg-[#0b0f19]/95 border border-slate-700/90 shadow-2xl p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <span class="w-3 h-3 rounded-full bg-cyan-400 animate-pulse"></span>
+          <h2 class="text-sm font-extrabold text-white">오프라인 무결점 렌더링 (MP4)</h2>
+        </div>
+        <span id="renderPercentText" class="font-mono text-sm font-extrabold text-cyan-400">0%</span>
+      </div>
+      <div class="relative rounded-xl overflow-hidden bg-black border border-slate-700/80 aspect-video shadow-inner">
+        <canvas id="renderPreviewCanvas" width="384" height="216" class="w-full h-full block"></canvas>
+        <div class="absolute top-2 left-2 px-2 py-0.5 rounded-md bg-slate-950/80 border border-slate-700/70 text-[10px] font-mono font-bold text-emerald-300">LIVE CAPTURE</div>
+        <div id="renderCodecBadge" class="absolute top-2 right-2 px-2 py-0.5 rounded-md bg-slate-950/80 border border-cyan-500/40 text-[10px] font-mono font-bold text-cyan-300">Probing...</div>
+      </div>
+      <p id="renderStatusMsg" class="text-xs text-slate-300 font-medium">렌더링 준비 중...</p>
+      <div class="w-full h-2.5 rounded-full bg-slate-800 overflow-hidden">
+        <div id="renderProgressBar" class="h-full bg-gradient-to-r from-emerald-500 to-cyan-400 transition-all duration-150" style="width:0%"></div>
+      </div>
+      <div class="grid grid-cols-4 gap-1.5 text-center bg-slate-900/80 rounded-xl p-2.5 border border-slate-800">
+        <div><div class="text-[10px] text-slate-500">프레임</div><div id="renderFrameText" class="font-mono text-[11px] font-bold text-white">0 / 600</div></div>
+        <div><div class="text-[10px] text-slate-500">경과</div><div id="renderElapsedText" class="font-mono text-[11px] font-bold text-slate-200">00:00</div></div>
+        <div><div class="text-[10px] text-slate-500">남은 예상</div><div id="renderEtaText" class="font-mono text-[11px] font-bold text-emerald-300">계산 중...</div></div>
+        <div><div class="text-[10px] text-slate-500">속도</div><div id="renderSpeedText" class="font-mono text-[11px] font-bold text-cyan-300">- ms/f</div></div>
+      </div>
+      <div class="flex justify-end pt-1">
+        <button id="cancelRenderBtn" class="px-4 py-2 rounded-xl bg-red-950/80 hover:bg-red-900 border border-red-700/70 text-xs font-bold text-red-200 cursor-pointer">렌더링 취소</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Left Collapsible Sidebar (360px) -->
+  <aside id="sidebar" class="fixed top-0 left-0 z-20 h-full w-[360px] max-w-[92vw] bg-[#0b0f19]/94 backdrop-blur-xl border-r border-slate-800/85 flex flex-col shadow-2xl transition-transform duration-300 ease-out">
+    <!-- Header -->
+    <div class="px-4 py-3 border-b border-slate-800/80 flex items-center justify-between">
+      <div class="flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-emerald-500 to-cyan-500 flex items-center justify-center shadow-lg shadow-emerald-500/20">
+          <svg class="w-4 h-4 text-slate-950" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+        </div>
+        <div>
+          <h1 class="text-sm font-extrabold tracking-tight text-white leading-tight">홈구장 항공뷰 인트로 v8.7.8</h1>
+          <p class="text-[10px] text-emerald-400 font-semibold">Hybrid Fast MP4 v2 & Auto-Save</p>
+        </div>
+      </div>
+      <button id="hideUiBtn" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800/80 cursor-pointer" title="시네마 모드 (ESC)">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 19l-7-7 7-7m8 14l-7-7 7-7"/></svg>
+      </button>
+    </div>
+
+    <!-- Map Mode Bar -->
+    <div class="px-4 py-2 bg-slate-900/75 border-b border-slate-800/80 flex items-center justify-between">
+      <div class="flex items-center gap-2">
+        <span id="modeDot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
+        <span id="modeBadgeText" class="text-[11px] font-semibold text-emerald-300">기본 위성 모드 (무료)</span>
+      </div>
+      <button id="toggleApiSectionBtn" class="text-[10px] font-bold text-cyan-400 hover:text-cyan-300 underline underline-offset-2 cursor-pointer">Google 3D 설정</button>
+    </div>
+
+    <!-- Google 3D API Key Panel -->
+    <div id="apiSection" class="hidden px-4 py-3 bg-slate-950/95 border-b border-slate-800/80 space-y-2">
+      <div class="flex items-center justify-between">
+        <label class="text-[11px] font-semibold text-slate-300">Google 3D Tiles API 키</label>
+        <span class="text-[10px] text-emerald-400">자동 저장됨</span>
+      </div>
+      <input id="googleApiKeyInput" type="password" placeholder="AIzaSy... (Map Tiles API 키)" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyan-500" />
+      <div class="flex gap-2">
+        <button id="applyGoogle3dBtn" class="flex-1 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-[11px] font-bold text-white cursor-pointer">Google 3D 적용</button>
+        <button id="resetSatelliteBtn" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-semibold text-slate-300 cursor-pointer">무료 위성</button>
+      </div>
+    </div>
+
+    <!-- Scrollable Controls -->
+    <div class="flex-1 overflow-y-auto custom-scroll px-4 py-3 space-y-3">
+      <!-- Global Search -->
+      <div class="p-3 rounded-xl bg-gradient-to-br from-emerald-950/40 to-slate-900/90 border border-emerald-500/35 space-y-2">
+        <div class="flex items-center justify-between">
+          <label class="text-[11px] font-extrabold text-emerald-300">전세계 구장 / 클럽 / 도시 검색</label>
+          <span class="text-[9px] text-slate-400">OSM Global</span>
+        </div>
+        <div class="flex gap-1.5">
+          <input id="globalSearchInput" type="text" placeholder="예: Wembley, Maracana, Anfield..." class="flex-1 px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400" />
+          <button id="globalSearchBtn" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-[11px] font-bold text-white cursor-pointer shrink-0">검색</button>
+        </div>
+        <div id="searchResultsBox" class="hidden max-h-40 overflow-y-auto custom-scroll rounded-lg bg-slate-950/95 border border-slate-800 divide-y divide-slate-800/80"></div>
+      </div>
+
+      <!-- Preset Select -->
+      <div class="space-y-1.5">
+        <label class="block text-[11px] font-bold text-slate-300">인기 구장 빠른 선택 (14개 프리셋)</label>
+        <select id="presetSelect" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700/90 text-xs font-semibold text-white focus:outline-none focus:border-emerald-500 cursor-pointer"></select>
+      </div>
+
+      <!-- Stadium Details & Media -->
+      <div class="p-3 rounded-xl bg-slate-900/60 border border-slate-800/90 space-y-2.5">
+        <div class="grid grid-cols-2 gap-2">
+          <div><label class="block text-[10px] text-slate-400 mb-1">팀명</label><input id="teamNameInput" type="text" class="w-full px-2 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs font-semibold text-white focus:outline-none focus:border-emerald-500" /></div>
+          <div><label class="block text-[10px] text-slate-400 mb-1">국가 코드 (ISO)</label><input id="countryCodeInput" type="text" maxlength="4" class="w-full px-2 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs font-mono font-bold uppercase text-cyan-300 focus:outline-none focus:border-cyan-500" /></div>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div><label class="block text-[10px] text-slate-400 mb-1">구장명 (줄바꿈: <code class="text-emerald-400">/</code>)</label><input id="stadiumNameInput" type="text" class="w-full px-2 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs font-semibold text-white focus:outline-none focus:border-emerald-500" /></div>
+          <div><label class="block text-[10px] text-slate-400 mb-1">도시명 (지도 표시)</label><input id="cityNameInput" type="text" class="w-full px-2 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs font-semibold text-slate-200 focus:outline-none focus:border-cyan-500" /></div>
+        </div>
+        <div class="grid grid-cols-3 gap-1.5">
+          <div><label class="block text-[10px] text-slate-400 mb-1">위도 (Lat)</label><input id="latInput" type="number" step="0.0001" class="w-full px-2 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-[11px] font-mono text-white" /></div>
+          <div><label class="block text-[10px] text-slate-400 mb-1">경도 (Lon)</label><input id="lonInput" type="number" step="0.0001" class="w-full px-2 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-[11px] font-mono text-white" /></div>
+          <div><label class="block text-[10px] text-slate-400 mb-1">고도 (m)</label><input id="elevInput" type="number" step="1" class="w-full px-2 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-[11px] font-mono text-emerald-300" /></div>
+        </div>
+        <button id="probeGroundBtn" class="w-full py-1.5 px-2 rounded-lg bg-emerald-950/70 hover:bg-emerald-900/80 border border-emerald-500/40 text-[11px] font-bold text-emerald-300 cursor-pointer">지면 높이 자동측정 (3D 타일 스냅)</button>
+
+        <!-- Logo & BGM -->
+        <div class="flex items-center gap-2 pt-1.5 border-t border-slate-800/80">
+          <div class="w-10 h-10 rounded-lg bg-slate-950 border border-slate-800 flex items-center justify-center p-1 shrink-0"><img id="activeCrestPreview" src="" alt="엠블럼" class="w-full h-full object-contain" /></div>
+          <label class="flex-1 flex items-center justify-center py-1.5 px-2 rounded-lg bg-slate-800/90 hover:bg-slate-700 text-[11px] font-semibold text-slate-200 cursor-pointer"><span>로고 PNG/SVG 업로드</span><input id="emblemUploadInput" type="file" accept="image/*" class="hidden" /></label>
+          <button id="resetEmblemBtn" class="px-2 py-1.5 rounded-lg bg-slate-800/60 hover:bg-slate-700 text-[11px] text-slate-400 hover:text-white cursor-pointer">기본</button>
+        </div>
+        <!-- FM Local Logo Pack Search -->
+        <div id="fmLogoSearchSection" class="p-2.5 rounded-lg bg-slate-950/80 border border-emerald-500/25 space-y-2">
+          <div class="flex items-center justify-between gap-1.5">
+            <div class="flex items-center gap-1.5 min-w-0">
+              <span id="fmStatusDot" class="w-1.5 h-1.5 rounded-full bg-slate-500 shrink-0"></span>
+              <span class="text-[10px] font-bold text-emerald-300 truncate">FM 로컬 로고 검색</span>
+              <span id="fmStatusLabel" class="text-[9px] text-slate-400 truncate">확인 중...</span>
+            </div>
+            <button id="fmPickFolderBtn" class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[9px] font-semibold text-slate-300 cursor-pointer shrink-0">폴더</button>
+          </div>
+          <input id="fmLogoSearchInput" type="text" placeholder="팀명(한글/영문) 또는 FM ID (예: 아스날, 토트넘, 울산)" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700/90 text-[11px] text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400" />
+          <div id="fmLogoResultsBox" class="hidden max-h-44 overflow-y-auto custom-scroll rounded-lg bg-slate-900/95 border border-slate-800 divide-y divide-slate-800/70"></div>
+        </div>
+        <div class="flex items-center gap-2 pt-1.5 border-t border-slate-800/80">
+          <label class="flex-1 flex items-center justify-center py-1.5 px-2 rounded-lg bg-slate-800/70 hover:bg-slate-700 border border-slate-700/60 text-[11px] font-semibold text-slate-200 cursor-pointer"><span id="bgmLabel" class="truncate max-w-[190px]">BGM 업로드 (MP3/WAV)</span><input id="bgmUploadInput" type="file" accept="audio/*" class="hidden" /></label>
+          <button id="clearBgmBtn" class="hidden px-2 py-1.5 rounded-lg bg-red-950/60 hover:bg-red-900/70 text-[11px] text-red-300 cursor-pointer">제거</button>
+        </div>
+      </div>
+
+      <!-- Camera & Map Context -->
+      <div class="p-3 rounded-xl bg-slate-900/50 border border-slate-800/80 space-y-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-1.5">
+            <span class="text-[11px] font-bold text-slate-300">방송용 카메라 궤도 & 지도 연출</span>
+            <span class="px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-[9px] font-bold text-emerald-300">자동 저장</span>
+          </div>
+          <button id="resetSettingsBtn" class="px-2 py-0.5 rounded-md bg-slate-800/90 hover:bg-slate-700 border border-slate-700/80 text-[10px] font-semibold text-slate-300 hover:text-white cursor-pointer shrink-0">기본값 초기화</button>
+        </div>
+        <div class="grid grid-cols-2 gap-2 bg-slate-950/70 p-2 rounded-lg border border-slate-800/70">
+          <label class="flex items-center gap-1.5 text-[10px] text-slate-200 cursor-pointer"><input id="cityLabelsToggle" type="checkbox" checked class="accent-emerald-500 cursor-pointer" /><span>지도 도시명 표시</span></label>
+          <label class="flex items-center gap-1.5 text-[10px] text-slate-200 cursor-pointer"><input id="highCloudToggle" type="checkbox" checked class="accent-cyan-400 cursor-pointer" /><span>고고도 구름/대기 톤</span></label>
+        </div>
+        <div class="space-y-1">
+          <div class="flex justify-between text-[10px]"><span class="text-slate-400">지도 로고/도시명 크기 (1.2s~4.5s)</span><span id="mapLabelScaleVal" class="font-mono text-emerald-400 font-semibold">1.00x</span></div>
+          <input id="mapLabelScaleSlider" type="range" min="0.6" max="2.0" step="0.05" value="1.0" class="w-full" />
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div class="space-y-1"><div class="flex justify-between text-[10px]"><span class="text-slate-400">히어로 거리</span><span id="rangeVal" class="font-mono text-emerald-400 font-semibold">620m</span></div><input id="rangeSlider" type="range" min="350" max="1200" step="10" value="620" class="w-full" /></div>
+          <div class="space-y-1"><div class="flex justify-between text-[10px]"><span class="text-slate-400">최종 각도</span><span id="pitchVal" class="font-mono text-emerald-400 font-semibold">-24°</span></div><input id="pitchSlider" type="range" min="-40" max="-14" step="1" value="-24" class="w-full" /></div>
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div class="space-y-1"><div class="flex justify-between text-[10px]"><span class="text-slate-400">최종 방위각</span><span id="headingVal" class="font-mono text-emerald-400 font-semibold">215°</span></div><input id="headingSlider" type="range" min="0" max="360" step="1" value="215" class="w-full" /></div>
+          <div class="space-y-1"><div class="flex justify-between text-[10px]"><span class="text-slate-400">선회 각도</span><span id="sweepVal" class="font-mono text-emerald-400 font-semibold">38°</span></div><input id="sweepSlider" type="range" min="10" max="80" step="1" value="38" class="w-full" /></div>
+        </div>
+        <div class="space-y-1"><div class="flex justify-between text-[10px]"><span class="text-slate-400">망원 화각 (Telephoto FOV)</span><span id="fovVal" class="font-mono text-cyan-400 font-semibold">45°</span></div><input id="fovSlider" type="range" min="30" max="60" step="1" value="45" class="w-full" /></div>
+
+        <!-- Hero Logo -->
+        <div class="pt-1.5 border-t border-slate-800/70 space-y-2">
+          <span class="block text-[10px] font-bold text-emerald-300">히어로 로고 위치 & 크기 (5.8s~)</span>
+          <div class="grid grid-cols-3 gap-2">
+            <div class="space-y-1"><div class="flex justify-between text-[10px]"><span class="text-slate-400">높이</span><span id="logoAltVal" class="font-mono text-emerald-400">145m</span></div><input id="logoAltSlider" type="range" min="40" max="280" step="5" value="145" class="w-full" /></div>
+            <div class="space-y-1"><div class="flex justify-between text-[10px]"><span class="text-slate-400">크기</span><span id="logoScaleVal" class="font-mono text-emerald-400">0.56x</span></div><input id="logoScaleSlider" type="range" min="0.25" max="1.2" step="0.02" value="0.56" class="w-full" /></div>
+            <div class="space-y-1"><div class="flex justify-between text-[10px]"><span class="text-slate-400">Y 보정</span><span id="logoOffsetYVal" class="font-mono text-emerald-400">-35px</span></div><input id="logoOffsetYSlider" type="range" min="-150" max="120" step="5" value="-35" class="w-full" /></div>
+          </div>
+        </div>
+
+        <!-- 3D Stadium Title -->
+        <div class="pt-1.5 border-t border-slate-800/70 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-[10px] font-bold text-cyan-300">구장명 3D 항공 텍스트</span>
+            <div class="flex gap-1">
+              <button data-side="right" class="side-btn px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 cursor-pointer">우측</button>
+              <button data-side="left" class="side-btn px-2 py-0.5 rounded-md text-[10px] font-semibold bg-slate-900 text-slate-400 border border-slate-800 hover:text-white cursor-pointer">좌측</button>
+              <button data-side="hidden" class="side-btn px-2 py-0.5 rounded-md text-[10px] font-semibold bg-slate-900 text-slate-400 border border-slate-800 hover:text-white cursor-pointer">숨김</button>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div class="space-y-1"><div class="flex justify-between text-[10px]"><span class="text-slate-400">타이핑 완료</span><span id="textTypeDurVal" class="font-mono text-emerald-400">0.85s</span></div><input id="textTypeDurSlider" type="range" min="0.4" max="2.0" step="0.05" value="0.85" class="w-full" /></div>
+            <div class="space-y-1"><div class="flex justify-between text-[10px]"><span class="text-slate-400">시작 시점</span><span id="textStartVal" class="font-mono text-emerald-400">12.8s</span></div><input id="textStartSlider" type="range" min="10.0" max="16.0" step="0.1" value="12.8" class="w-full" /></div>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div class="space-y-1"><div class="flex justify-between text-[10px]"><span class="text-slate-400">3D 크기</span><span id="textSizeVal" class="font-mono text-cyan-400">1.00x</span></div><input id="textSizeSlider" type="range" min="0.5" max="2.0" step="0.05" value="1.0" class="w-full" /></div>
+            <div class="space-y-1"><div class="flex justify-between text-[10px]"><span class="text-slate-400">3D 입체각 (Yaw)</span><span id="textYawVal" class="font-mono text-cyan-400">-18°</span></div><input id="textYawSlider" type="range" min="-45" max="45" step="1" value="-18" class="w-full" /></div>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div class="space-y-1"><div class="flex justify-between text-[10px]"><span class="text-slate-400">좌우 거리</span><span id="textDistVal" class="font-mono text-cyan-400">165m</span></div><input id="textDistSlider" type="range" min="60" max="380" step="5" value="165" class="w-full" /></div>
+            <div class="space-y-1"><div class="flex justify-between text-[10px]"><span class="text-slate-400">공중 높이</span><span id="textAltVal" class="font-mono text-cyan-400">68m</span></div><input id="textAltSlider" type="range" min="10" max="220" step="2" value="68" class="w-full" /></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Offline MP4 Settings -->
+      <div class="p-3 rounded-xl bg-gradient-to-br from-slate-900/90 to-cyan-950/30 border border-cyan-500/35 space-y-2.5">
+        <div class="flex items-center justify-between">
+          <span class="text-[11px] font-extrabold text-cyan-300">오프라인 클린 MP4 렌더 설정</span>
+          <span class="text-[9px] px-1.5 py-0.5 rounded bg-cyan-500/20 text-cyan-200 font-bold">WEBCODECS</span>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <span class="block text-[10px] text-slate-400 mb-1">해상도 (1:1 네이티브)</span>
+            <div class="grid grid-cols-2 gap-1">
+              <button data-res="720p" class="res-btn py-1 rounded-lg text-[10px] font-semibold bg-slate-900 text-slate-400 border border-slate-800 hover:text-white cursor-pointer">720p</button>
+              <button data-res="1080p" class="res-btn py-1 rounded-lg text-[10px] font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 cursor-pointer">1080p</button>
+            </div>
+          </div>
+          <div>
+            <span class="block text-[10px] text-slate-400 mb-1">프레임레이트</span>
+            <div class="grid grid-cols-2 gap-1">
+              <button data-fps="30" class="fps-btn py-1 rounded-lg text-[10px] font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 cursor-pointer">30fps</button>
+              <button data-fps="60" class="fps-btn py-1 rounded-lg text-[10px] font-semibold bg-slate-900 text-slate-400 border border-slate-800 hover:text-white cursor-pointer">60fps</button>
+            </div>
+          </div>
+        </div>
+        <div>
+          <span class="block text-[10px] text-slate-400 mb-1">3D 타일 정밀도 (SSE)</span>
+          <div class="grid grid-cols-3 gap-1">
+            <button data-sse="6" class="sse-btn py-1 rounded-lg text-[10px] font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 cursor-pointer">표준 (6)</button>
+            <button data-sse="4" class="sse-btn py-1 rounded-lg text-[10px] font-semibold bg-slate-900 text-slate-400 border border-slate-800 hover:text-white cursor-pointer">고화질 (4)</button>
+            <button data-sse="2" class="sse-btn py-1 rounded-lg text-[10px] font-semibold bg-slate-900 text-slate-400 border border-slate-800 hover:text-white cursor-pointer">초고화질 (2)</button>
+          </div>
+        </div>
+        <div class="pt-1.5 border-t border-slate-800/80 space-y-1.5">
+          <label class="flex items-start justify-between gap-2 text-[10px] text-emerald-300 font-semibold cursor-pointer" title="착지(5.2~7.2s) + 텍스트 구간 정밀 렌더 / 그 외 고속(0.5초 주기 경량 동기화)">
+            <span class="leading-tight">하이브리드 고속 렌더<span class="block text-[9px] text-slate-400 font-normal mt-0.5">착지(5.2~7.2s) + 텍스트 구간 정밀 렌더 / 그 외 고속(0.5초 주기 경량 동기화)</span></span>
+            <input id="hybridRenderToggle" type="checkbox" checked class="accent-emerald-400 cursor-pointer mt-0.5 shrink-0" />
+          </label>
+          <label class="flex items-center justify-between text-[10px] text-slate-200 cursor-pointer"><span>멀티패스 방사형 줌 블러 (4.5s-5.75s)</span><input id="radialBlurToggle" type="checkbox" checked class="accent-cyan-400 cursor-pointer" /></label>
+          <label class="flex items-center justify-between text-[10px] text-slate-200 cursor-pointer"><span>MSAA 4x + FXAA</span><input id="aaToggle" type="checkbox" checked class="accent-cyan-400 cursor-pointer" /></label>
+          <label class="flex items-center justify-between text-[10px] text-slate-200 cursor-pointer"><span>지평선 대기 안개 (Fog)</span><input id="fogToggle" type="checkbox" checked class="accent-cyan-400 cursor-pointer" /></label>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom Sticky Action Buttons -->
+    <div class="p-3.5 border-t border-slate-800/80 bg-[#080b13] space-y-2">
+      <button id="playIntroBtn" class="w-full py-2.5 px-3 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 hover:from-emerald-400 hover:to-cyan-400 text-slate-950 font-extrabold text-xs shadow-lg shadow-emerald-500/20 cursor-pointer">▶ 전체 인트로 재생 (20초 시네마)</button>
+      <div class="grid grid-cols-2 gap-2">
+        <button id="offlineMp4Btn" class="py-2 px-2.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white font-extrabold text-[11px] shadow-lg shadow-cyan-500/20 cursor-pointer">무결점 MP4 렌더</button>
+        <button id="recordWebmBtn" class="py-2 px-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700/90 text-slate-300 font-bold text-[11px] flex items-center justify-center gap-1.5 cursor-pointer"><span class="w-2 h-2 rounded-full bg-red-500"></span><span>실시간 (.mp4)</span></button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Bottom Timeline Bar -->
+  <div id="timelineBar" class="fixed bottom-4 left-[376px] right-4 z-20 px-4 py-2.5 rounded-2xl bg-[#0b0f19]/90 backdrop-blur-xl border border-slate-800/90 shadow-2xl transition-all duration-300">
+    <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+      <div class="flex items-center gap-2">
+        <button id="transportPlayBtn" class="w-7 h-7 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-300 flex items-center justify-center cursor-pointer" title="재생 / 일시정지">
+          <svg id="transportPlayIcon" class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+        </button>
+        <span id="phaseBadge" class="px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 font-bold text-[10px]">05 · BROADCAST EASE-OUT</span>
+      </div>
+      <div class="flex items-center gap-1 flex-wrap">
+        <button data-jump="0.0" class="jump-btn px-2 py-1 rounded-lg bg-slate-800/90 hover:bg-slate-700 text-[10px] font-semibold text-slate-200 border border-slate-700/70 cursor-pointer">00s 우주</button>
+        <button data-jump="2.5" class="jump-btn px-2 py-1 rounded-lg bg-slate-800/90 hover:bg-slate-700 text-[10px] font-semibold text-cyan-300 border border-cyan-500/30 cursor-pointer">02.5s 지도라벨</button>
+        <button data-jump="5.1" class="jump-btn px-2 py-1 rounded-lg bg-slate-800/90 hover:bg-slate-700 text-[10px] font-semibold text-amber-300 border border-amber-500/30 cursor-pointer">05s 줌블러</button>
+        <button data-jump="8.0" class="jump-btn px-2 py-1 rounded-lg bg-slate-800/90 hover:bg-slate-700 text-[10px] font-semibold text-slate-200 border border-slate-700/70 cursor-pointer">08s 저각접근</button>
+        <button data-jump="13.2" class="jump-btn px-2 py-1 rounded-lg bg-slate-800/90 hover:bg-slate-700 text-[10px] font-semibold text-emerald-300 border border-emerald-500/30 cursor-pointer">13s 3D텍스트</button>
+        <button data-jump="15.0" class="jump-btn px-2 py-1 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 text-[10px] font-bold text-cyan-300 border border-cyan-500/40 cursor-pointer">15s 최종구도</button>
+      </div>
+      <div class="font-mono font-bold text-xs text-cyan-300"><span id="scrubberTimeText">15.0</span>s <span class="text-slate-500">/ 20.0s</span></div>
+    </div>
+    <input id="timelineScrubber" type="range" min="0" max="20" step="0.05" value="15.0" class="w-full cursor-pointer" />
+  </div>
+
+  <script>
+    'use strict';
+
+    document.addEventListener('DOMContentLoaded', () => {
+      // Safe DOM Helpers
+      const $ = (id) => document.getElementById(id);
+      const on = (id, ev, fn) => { const el = $(id); if (el) el.addEventListener(ev, fn); };
+
+      const TOTAL_DURATION = 20.0;
+      const LANDING_SYNC_START = 5.2;
+      const LANDING_SYNC_END = 7.2;
+      const API_KEY_STORAGE = 'google3dApiKey';
+      const SETTINGS_STORAGE_KEY = 'stadiumIntroSettings_v878';
+      const LEGACY_SETTINGS_KEY = 'stadiumIntroSettings_v877';
+
+      const DEFAULT_SETTINGS = {
+        showCityLabels: true,
+        showHighClouds: true,
+        mapLabelScale: 1.0,
+        heroRange: 620,
+        finalPitch: -24,
+        finalHeading: 215,
+        orbitSweep: 38,
+        teleFov: 45,
+        logoAlt: 145,
+        logoScale: 0.56,
+        logoOffsetY: -35,
+        textSide: 'right',
+        textSize: 1.0,
+        textStartSec: 12.8,
+        textTypeDur: 0.85,
+        textYawDeg: -18,
+        textDistM: 165,
+        textAltM: 68,
+        recordRes: '1080p',
+        exportFps: 30,
+        offlineSse: 6,
+        useRadialBlur: true,
+        useAA: true,
+        useFog: true,
+        useHybridRender: true,
+      };
+      const SETTING_KEYS = Object.keys(DEFAULT_SETTINGS);
+
+      // 14 Stadium Presets
+      const STADIUM_PRESETS = [
+        { id:'camp_nou', team:'FC Barcelona', stadium:'Spotify / Camp Nou', country:'ES', city:'Barcelona', lat:41.3809, lon:2.1228, alt:128, heading:215, abbr:'FCB', colors:['#A50044','#004D98','#EDBB00'] },
+        { id:'anfield', team:'Liverpool FC', stadium:'Anfield', country:'GB', city:'Liverpool', lat:53.4308, lon:-2.9608, alt:78, heading:140, abbr:'LFC', colors:['#C8102E','#00B2A9','#F6EB61'] },
+        { id:'gtech', team:'Brentford FC', stadium:'Gtech Community / Stadium', country:'GB', city:'London', lat:51.4907, lon:-0.2886, alt:58, heading:125, abbr:'BFC', colors:['#D20000','#1E293B','#FFFFFF'] },
+        { id:'bernabeu', team:'Real Madrid', stadium:'Santiago / Bernabéu', country:'ES', city:'Madrid', lat:40.4530, lon:-3.6883, alt:735, heading:155, abbr:'RMA', colors:['#1E3A8A','#0F172A','#FEBE10'] },
+        { id:'allianz', team:'FC Bayern', stadium:'Allianz / Arena', country:'DE', city:'Munich', lat:48.2188, lon:11.6247, alt:555, heading:145, abbr:'FCB', colors:['#DC052D','#0066B2','#FFFFFF'] },
+        { id:'san_siro', team:'AC Milan / Inter', stadium:'San Siro', country:'IT', city:'Milan', lat:45.4781, lon:9.1240, alt:168, heading:130, abbr:'MIL', colors:['#FB090B','#0068A8','#FFFFFF'] },
+        { id:'parc_des_princes', team:'PSG', stadium:'Parc des / Princes', country:'FR', city:'Paris', lat:48.8414, lon:2.2530, alt:82, heading:150, abbr:'PSG', colors:['#004170','#DA291C','#FFFFFF'] },
+        { id:'signal_iduna', team:'Borussia Dortmund', stadium:'Signal Iduna / Park', country:'DE', city:'Dortmund', lat:51.4926, lon:7.4518, alt:145, heading:135, abbr:'BVB', colors:['#FDE100','#111111','#FFFFFF'] },
+        { id:'emirates', team:'Arsenal', stadium:'Emirates / Stadium', country:'GB', city:'London', lat:51.5549, lon:-0.1084, alt:72, heading:140, abbr:'ARS', colors:['#EF0107','#063672','#FFFFFF'] },
+        { id:'tottenham', team:'Tottenham', stadium:'Tottenham Hotspur / Stadium', country:'GB', city:'London', lat:51.6042, lon:-0.0662, alt:62, heading:160, abbr:'THFC', colors:['#132257','#0F172A','#FFFFFF'] },
+        { id:'old_trafford', team:'Man United', stadium:'Old / Trafford', country:'GB', city:'Manchester', lat:53.4631, lon:-2.2913, alt:75, heading:135, abbr:'MUFC', colors:['#DA291C','#111111','#FBE122'] },
+        { id:'etihad', team:'Man City', stadium:'Etihad / Stadium', country:'GB', city:'Manchester', lat:53.4831, lon:-2.2004, alt:88, heading:145, abbr:'MCFC', colors:['#6CABDD','#1C2C5B','#FFFFFF'] },
+        { id:'johan_cruyff', team:'Ajax', stadium:'Johan Cruyff / Arena', country:'NL', city:'Amsterdam', lat:52.3144, lon:4.9419, alt:45, heading:130, abbr:'AFC', colors:['#D2122E','#111111','#FFFFFF'] },
+        { id:'seoul_wc', team:'FC Seoul', stadium:'Seoul World Cup / Stadium', country:'KR', city:'Seoul', lat:37.5683, lon:126.8973, alt:48, heading:150, abbr:'FCS', colors:['#B6192E','#111111','#D4AF37'] },
+      ];
+
+      // Compact ~90 Global Football & Capital Cities [name, lat, lon, cc]
+      const WORLD_CITIES = [
+        ['London',51.51,-0.13,'GB'],['Manchester',53.48,-2.24,'GB'],['Liverpool',53.41,-2.99,'GB'],['Birmingham',52.49,-1.89,'GB'],
+        ['Newcastle',54.98,-1.62,'GB'],['Leeds',53.80,-1.55,'GB'],['Bristol',51.45,-2.59,'GB'],['Brighton',50.82,-0.14,'GB'],
+        ['Leicester',52.64,-1.14,'GB'],['Glasgow',55.86,-4.25,'GB'],['Edinburgh',55.95,-3.19,'GB'],['Cardiff',51.48,-3.18,'GB'],['Dublin',53.35,-6.26,'IE'],
+        ['Madrid',40.42,-3.70,'ES'],['Barcelona',41.39,2.17,'ES'],['Valencia',39.47,-0.38,'ES'],['Seville',37.39,-5.98,'ES'],
+        ['Bilbao',43.26,-2.94,'ES'],['Málaga',36.72,-4.42,'ES'],['Zaragoza',41.65,-0.89,'ES'],['Lisbon',38.72,-9.14,'PT'],['Porto',41.16,-8.63,'PT'],
+        ['Paris',48.86,2.35,'FR'],['Marseille',43.30,5.37,'FR'],['Lyon',45.76,4.84,'FR'],['Lille',50.63,3.06,'FR'],['Nice',43.71,7.26,'FR'],['Bordeaux',44.84,-0.58,'FR'],
+        ['Amsterdam',52.37,4.90,'NL'],['Rotterdam',51.92,4.48,'NL'],['Eindhoven',51.44,5.47,'NL'],['Brussels',50.85,4.35,'BE'],
+        ['Berlin',52.52,13.41,'DE'],['Munich',48.14,11.58,'DE'],['Hamburg',53.55,9.99,'DE'],['Frankfurt',50.11,8.68,'DE'],
+        ['Dortmund',51.51,7.47,'DE'],['Cologne',50.94,6.96,'DE'],['Stuttgart',48.78,9.18,'DE'],['Leipzig',51.34,12.37,'DE'],
+        ['Vienna',48.21,16.37,'AT'],['Zurich',47.38,8.54,'CH'],['Rome',41.90,12.50,'IT'],['Milan',45.46,9.19,'IT'],
+        ['Naples',40.85,14.27,'IT'],['Turin',45.07,7.69,'IT'],['Florence',43.77,11.26,'IT'],['Venice',45.44,12.32,'IT'],
+        ['Copenhagen',55.68,12.57,'DK'],['Stockholm',59.33,18.07,'SE'],['Oslo',59.91,10.75,'NO'],['Warsaw',52.23,21.01,'PL'],
+        ['Prague',50.08,14.44,'CZ'],['Budapest',47.50,19.04,'HU'],['Athens',37.98,23.73,'GR'],['Istanbul',41.01,28.98,'TR'],
+        ['Seoul',37.57,126.98,'KR'],['Busan',35.18,129.08,'KR'],['Incheon',37.46,126.71,'KR'],['Daegu',35.87,128.60,'KR'],
+        ['Daejeon',36.35,127.38,'KR'],['Gwangju',35.16,126.85,'KR'],['Ulsan',35.54,129.31,'KR'],['Tokyo',35.68,139.65,'JP'],
+        ['Osaka',34.69,135.50,'JP'],['Yokohama',35.44,139.64,'JP'],['Nagoya',35.18,136.91,'JP'],['Sapporo',43.06,141.35,'JP'],
+        ['Beijing',39.90,116.41,'CN'],['Shanghai',31.23,121.47,'CN'],['Hong Kong',22.32,114.17,'HK'],['Taipei',25.03,121.57,'TW'],
+        ['Bangkok',13.76,100.50,'TH'],['Singapore',1.35,103.82,'SG'],['Riyadh',24.71,46.68,'SA'],['Jeddah',21.49,39.19,'SA'],
+        ['Doha',25.29,51.53,'QA'],['Dubai',25.20,55.27,'AE'],['New York',40.71,-74.01,'US'],['Los Angeles',34.05,-118.24,'US'],
+        ['Chicago',41.88,-87.63,'US'],['Miami',25.76,-80.19,'US'],['Toronto',43.65,-79.38,'CA'],['Mexico City',19.43,-99.13,'MX'],
+        ['Buenos Aires',-34.60,-58.38,'AR'],['Rio de Janeiro',-22.91,-43.17,'BR'],['São Paulo',-23.55,-46.63,'BR'],
+        ['Santiago',-33.45,-70.67,'CL'],['Cairo',30.04,31.24,'EG'],['Johannesburg',-26.20,28.05,'ZA'],['Sydney',-33.87,151.21,'AU'],['Melbourne',-37.81,144.96,'AU'],
+      ];
+
+      const CLOUD_PATCHES = [
+        { x:0.14, y:0.22, rx:0.22, ry:0.10, rot:-0.25, a:0.15, vx:0.012 },
+        { x:0.78, y:0.18, rx:0.26, ry:0.11, rot:0.18, a:0.14, vx:-0.010 },
+        { x:0.25, y:0.76, rx:0.28, ry:0.12, rot:0.12, a:0.16, vx:0.014 },
+        { x:0.82, y:0.74, rx:0.24, ry:0.13, rot:-0.15, a:0.15, vx:-0.011 },
+        { x:0.08, y:0.50, rx:0.18, ry:0.14, rot:0.30, a:0.12, vx:0.008 },
+      ];
+
+      // Application State
+      const state = {
+        presetId:'camp_nou', teamName:'FC Barcelona', stadiumName:'Spotify / Camp Nou',
+        countryCode:'ES', cityName:'Barcelona', lat:41.3809, lon:2.1228, alt:128,
+        heroRange:620, finalPitch:-24, finalHeading:215, orbitSweep:38, teleFov:45,
+        logoAlt:145, logoScale:0.56, logoOffsetY:-35,
+        textSide:'right', textSize:1.0, textStartSec:12.8, textTypeDur:0.85,
+        textYawDeg:-18, textDistM:165, textAltM:68,
+        showCityLabels:true, showHighClouds:true, mapLabelScale:1.0,
+        recordRes:'1080p', exportFps:30, offlineSse:6,
+        useRadialBlur:true, useAA:true, useFog:true, useHybridRender:true,
+        currentTime:15.0, isPlaying:false, playStartPerf:0, playStartOffset:0,
+        cinemaMode:false, isGoogle3D:false, googleTileset:null,
+        bgmFile:null, bgmUrl:null, bgmAudioEl:null,
+        isOfflineRendering:false, cancelOfflineRender:false,
+        isRealtimeRecording:false, mediaRecorder:null, recordedChunks:[],
+        surroundingCities:[], countryCenterLat:40.4, countryCenterLon:-3.7,
+      };
+
+      const overlayCanvas = $('overlayCanvas');
+      const overlayCtx = overlayCanvas.getContext('2d');
+      const recordCanvas = $('recordCanvas');
+      const recordCtx = recordCanvas.getContext('2d', { alpha:false });
+      const blurScratchCanvas = document.createElement('canvas');
+      const blurScratchCtx = blurScratchCanvas.getContext('2d', { alpha:false });
+      const previewCanvas = $('renderPreviewCanvas');
+      const previewCtx = previewCanvas.getContext('2d');
+
+      let viewer = null;
+      let cachedLogoCanvas = null;
+      let cachedMapEmblemCanvas = null;
+      let rangeLogEvaluator = null;
+      let toastTimer = null;
+      let fpsFrames = 0;
+      let fpsLast = performance.now();
+
+      // Math & Interpolation Helpers
+      const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+      const lerp = (a, b, t) => a + (b - a) * t;
+      const smoothstep = (e0, e1, x) => { const t = clamp((x - e0) / (e1 - e0), 0, 1); return t * t * (3 - 2 * t); };
+      const smootherstep = (e0, e1, x) => { const t = clamp((x - e0) / (e1 - e0), 0, 1); return t * t * t * (t * (t * 6 - 15) + 10); };
+      const shortestAngleDelta = (a, b) => ((b - a + 540) % 360) - 180;
+      const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+      const nextFrame = () => new Promise((r) => requestAnimationFrame(r));
+
+      function haversineKm(lat1, lon1, lat2, lon2) {
+        const dLat = (lat2 - lat1) * Math.PI / 180;
+        const dLon = (lon2 - lon1) * Math.PI / 180;
+        const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLon / 2) ** 2;
+        return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+      }
+
+      function updateSurroundingCities() {
+        const cc = (state.countryCode || '').trim().toUpperCase();
+        const targetLower = (state.cityName || '').trim().toLowerCase();
+        const same = [], near = [];
+        for (const [name, lat, lon, cityCc] of WORLD_CITIES) {
+          const dist = haversineKm(state.lat, state.lon, lat, lon);
+          if (dist < 40 || name.toLowerCase() === targetLower) continue;
+          if (cc && cityCc === cc && dist <= 1600) same.push({ name, lat, lon, dist });
+          else if (dist <= 1600) near.push({ name, lat, lon, dist });
+        }
+        same.sort((a, b) => a.dist - b.dist);
+        near.sort((a, b) => a.dist - b.dist);
+        state.surroundingCities = [...same, ...near].slice(0, 10);
+        if (same.length > 0) {
+          let sLat = state.lat * 2, sLon = state.lon * 2, cnt = 2;
+          for (const c of same.slice(0, 5)) { sLat += c.lat; sLon += c.lon; cnt++; }
+          state.countryCenterLat = sLat / cnt;
+          state.countryCenterLon = sLon / cnt;
+        } else {
+          state.countryCenterLat = state.lat;
+          state.countryCenterLon = state.lon;
+        }
+      }
+
+      function createPchip(xs, ys) {
+        const n = xs.length, h = [], delta = [], d = new Array(n).fill(0);
+        for (let i = 0; i < n - 1; i++) { h[i] = xs[i + 1] - xs[i]; delta[i] = (ys[i + 1] - ys[i]) / h[i]; }
+        d[0] = delta[0]; d[n - 1] = delta[n - 2];
+        for (let i = 1; i < n - 1; i++) {
+          if (delta[i - 1] * delta[i] <= 0) d[i] = 0;
+          else { const w1 = 2 * h[i] + h[i - 1], w2 = h[i] + 2 * h[i - 1]; d[i] = (w1 + w2) / (w1 / delta[i - 1] + w2 / delta[i]); }
+        }
+        return (x) => {
+          if (x <= xs[0]) return ys[0];
+          if (x >= xs[n - 1]) return ys[n - 1];
+          let i = 0;
+          while (i < n - 2 && x > xs[i + 1]) i++;
+          const s = (x - xs[i]) / h[i], s2 = s * s, s3 = s2 * s;
+          return (2 * s3 - 3 * s2 + 1) * ys[i] + (s3 - 2 * s2 + s) * h[i] * d[i] + (-2 * s3 + 3 * s2) * ys[i + 1] + (s3 - s2) * h[i] * d[i + 1];
+        };
+      }
+
+      function rebuildTrajectoryCurve() {
+        const heroR = state.heroRange;
+        const endR = Math.max(260, heroR * 0.86);
+        rangeLogEvaluator = createPchip(
+          [0.0, 2.2, 4.0, 5.8, 14.0, 20.0],
+          [Math.log10(9500000), Math.log10(2400000), Math.log10(650000), Math.log10(1650), Math.log10(heroR), Math.log10(endR)]
+        );
+      }
+
+      function showToast(msg, type = 'info') {
+        const toast = $('toast');
+        if (!toast) return;
+        $('toastMsg').textContent = msg;
+        $('toastIcon').className = 'w-2 h-2 rounded-full shrink-0 ' + (type === 'error' ? 'bg-red-500' : type === 'success' ? 'bg-emerald-400' : 'bg-cyan-400');
+        toast.classList.remove('-translate-y-24', 'opacity-0');
+        toast.classList.add('translate-y-0', 'opacity-100');
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          toast.classList.add('-translate-y-24', 'opacity-0');
+          toast.classList.remove('translate-y-0', 'opacity-100');
+        }, 4000);
+      }
+
+      function setCinemaMode(enabled) {
+        state.cinemaMode = enabled;
+        const sb = $('sidebar'), bar = $('timelineBar'), btn = $('showUiBtn');
+        if (enabled) {
+          sb.classList.add('-translate-x-full');
+          bar.classList.add('translate-y-28', 'opacity-0', 'pointer-events-none');
+          btn.classList.remove('hidden'); btn.classList.add('flex');
+        } else {
+          sb.classList.remove('-translate-x-full');
+          bar.classList.remove('translate-y-28', 'opacity-0', 'pointer-events-none');
+          btn.classList.add('hidden'); btn.classList.remove('flex');
+        }
+      }
+
+      function makeDefaultCrestSvg(p) {
+        const c1 = (p && p.colors[0]) || '#10B981', c2 = (p && p.colors[1]) || '#0F172A', c3 = (p && p.colors[2]) || '#FFFFFF', ab = (p && p.abbr) || 'FC';
+        const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 260" width="220" height="260"><defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${c1}"/><stop offset="100%" stop-color="${c2}"/></linearGradient></defs><path d="M110 12 L202 44 L192 146 C186 196 150 232 110 248 C70 232 34 196 28 146 L18 44 Z" fill="url(#bg)" stroke="${c3}" stroke-width="10" stroke-linejoin="round"/><circle cx="110" cy="105" r="36" fill="rgba(255,255,255,0.16)" stroke="${c3}" stroke-width="4"/><text x="110" y="117" text-anchor="middle" font-family="Montserrat,Arial,sans-serif" font-weight="900" font-size="30" fill="#FFFFFF">${ab}</text><rect x="44" y="158" width="132" height="30" rx="15" fill="rgba(0,0,0,0.45)" stroke="${c3}" stroke-width="2.5"/><text x="110" y="179" text-anchor="middle" font-family="Montserrat,Arial,sans-serif" font-weight="800" font-size="14" letter-spacing="2" fill="#FFFFFF">CLUB</text></svg>`;
+        return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+      }
+
+      function rebuildLogoCache(img) {
+        const size = 280, pad = 26, area = size - pad * 2;
+        const off = document.createElement('canvas'); off.width = size; off.height = size;
+        const ctx = off.getContext('2d');
+        const aspect = (img.naturalWidth || img.width || 1) / (img.naturalHeight || img.height || 1);
+        let dw = area, dh = area;
+        if (aspect > 1) dh = area / aspect; else dw = area * aspect;
+        const dx = (size - dw) / 2, dy = (size - dh) / 2;
+
+        const sil = document.createElement('canvas'); sil.width = size; sil.height = size;
+        const sctx = sil.getContext('2d');
+        sctx.drawImage(img, dx, dy, dw, dh);
+        sctx.globalCompositeOperation = 'source-in';
+        sctx.fillStyle = '#ffffff';
+        sctx.fillRect(0, 0, size, size);
+
+        ctx.save();
+        ctx.shadowColor = 'rgba(0,0,0,0.65)'; ctx.shadowBlur = 14; ctx.shadowOffsetY = 5;
+        for (let a = 0; a < 16; a++) { const ang = (a / 16) * Math.PI * 2; ctx.drawImage(sil, Math.cos(ang) * 6, Math.sin(ang) * 6); }
+        ctx.restore();
+        ctx.drawImage(img, dx, dy, dw, dh);
+        cachedLogoCanvas = off;
+
+        const mSize = 128, mPad = 14, mArea = mSize - mPad * 2;
+        const mCan = document.createElement('canvas'); mCan.width = mSize; mCan.height = mSize;
+        const mctx = mCan.getContext('2d');
+        let mw = mArea, mh = mArea;
+        if (aspect > 1) mh = mArea / aspect; else mw = mArea * aspect;
+        mctx.save();
+        mctx.shadowColor = 'rgba(0,0,0,0.85)'; mctx.shadowBlur = 12; mctx.shadowOffsetY = 3;
+        mctx.drawImage(img, (mSize - mw) / 2, (mSize - mh) / 2, mw, mh);
+        mctx.restore();
+        cachedMapEmblemCanvas = mCan;
+      }
+
+      function loadLogoSrc(src) {
+        if ($('activeCrestPreview')) $('activeCrestPreview').src = src;
+        const img = new Image();
+        img.crossOrigin = 'anonymous';
+        img.onload = () => { rebuildLogoCache(img); if (!state.isPlaying && !state.isOfflineRendering) renderLiveFrame(); };
+        img.src = src;
+      }
+
+      function syncInputsFromState() {
+        $('teamNameInput').value = state.teamName;
+        $('countryCodeInput').value = state.countryCode;
+        $('stadiumNameInput').value = state.stadiumName;
+        $('cityNameInput').value = state.cityName;
+        $('latInput').value = Number(state.lat).toFixed(4);
+        $('lonInput').value = Number(state.lon).toFixed(4);
+        $('elevInput').value = Math.round(state.alt);
+      }
+
+      function saveUserSettings() {
+        try {
+          const payload = {};
+          for (const key of SETTING_KEYS) {
+            payload[key] = state[key];
+          }
+          localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(payload));
+        } catch (_) {}
+      }
+
+      function loadUserSettings() {
+        try {
+          const raw = localStorage.getItem(SETTINGS_STORAGE_KEY) || localStorage.getItem(LEGACY_SETTINGS_KEY);
+          if (!raw) return;
+          const parsed = JSON.parse(raw);
+          if (!parsed || typeof parsed !== 'object') return;
+          for (const key of SETTING_KEYS) {
+            const defVal = DEFAULT_SETTINGS[key];
+            const val = parsed[key];
+            if (typeof val === typeof defVal) {
+              if (typeof val === 'number' && !Number.isFinite(val)) continue;
+              state[key] = val;
+            }
+          }
+        } catch (_) {}
+      }
+
+      function syncAllSettingControlsFromState() {
+        $('cityLabelsToggle').checked = state.showCityLabels;
+        $('highCloudToggle').checked = state.showHighClouds;
+        $('hybridRenderToggle').checked = state.useHybridRender;
+        $('radialBlurToggle').checked = state.useRadialBlur;
+        $('aaToggle').checked = state.useAA;
+        $('fogToggle').checked = state.useFog;
+
+        $('mapLabelScaleSlider').value = state.mapLabelScale; $('mapLabelScaleVal').textContent = `${state.mapLabelScale.toFixed(2)}x`;
+        $('rangeSlider').value = state.heroRange; $('rangeVal').textContent = `${state.heroRange}m`;
+        $('pitchSlider').value = state.finalPitch; $('pitchVal').textContent = `${state.finalPitch}°`;
+        $('headingSlider').value = state.finalHeading; $('headingVal').textContent = `${state.finalHeading}°`;
+        $('sweepSlider').value = state.orbitSweep; $('sweepVal').textContent = `${state.orbitSweep}°`;
+        $('fovSlider').value = state.teleFov; $('fovVal').textContent = `${state.teleFov}°`;
+
+        $('logoAltSlider').value = state.logoAlt; $('logoAltVal').textContent = `${state.logoAlt}m`;
+        $('logoScaleSlider').value = state.logoScale; $('logoScaleVal').textContent = `${state.logoScale.toFixed(2)}x`;
+        $('logoOffsetYSlider').value = state.logoOffsetY; $('logoOffsetYVal').textContent = `${state.logoOffsetY}px`;
+
+        $('textTypeDurSlider').value = state.textTypeDur; $('textTypeDurVal').textContent = `${state.textTypeDur.toFixed(2)}s`;
+        $('textStartSlider').value = state.textStartSec; $('textStartVal').textContent = `${state.textStartSec.toFixed(1)}s`;
+        $('textSizeSlider').value = state.textSize; $('textSizeVal').textContent = `${state.textSize.toFixed(2)}x`;
+        $('textYawSlider').value = state.textYawDeg; $('textYawVal').textContent = `${state.textYawDeg}°`;
+        $('textDistSlider').value = state.textDistM; $('textDistVal').textContent = `${state.textDistM}m`;
+        $('textAltSlider').value = state.textAltM; $('textAltVal').textContent = `${state.textAltM}m`;
+
+        document.querySelectorAll('.side-btn').forEach((b) => {
+          const act = b.dataset.side === state.textSide;
+          b.className = 'side-btn px-2 py-0.5 rounded-md text-[10px] cursor-pointer ' + (act ? 'font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40' : 'font-semibold bg-slate-900 text-slate-400 border border-slate-800 hover:text-white');
+        });
+        document.querySelectorAll('.res-btn').forEach((b) => {
+          b.className = 'res-btn py-1 rounded-lg text-[10px] cursor-pointer ' + (b.dataset.res === state.recordRes ? 'font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-500/40' : 'font-semibold bg-slate-900 text-slate-400 border border-slate-800 hover:text-white');
+        });
+        document.querySelectorAll('.fps-btn').forEach((b) => {
+          b.className = 'fps-btn py-1 rounded-lg text-[10px] cursor-pointer ' + (parseInt(b.dataset.fps, 10) === state.exportFps ? 'font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-500/40' : 'font-semibold bg-slate-900 text-slate-400 border border-slate-800 hover:text-white');
+        });
+        document.querySelectorAll('.sse-btn').forEach((b) => {
+          b.className = 'sse-btn py-1 rounded-lg text-[10px] cursor-pointer ' + (parseInt(b.dataset.sse, 10) === state.offlineSse ? 'font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-500/40' : 'font-semibold bg-slate-900 text-slate-400 border border-slate-800 hover:text-white');
+        });
+
+        rebuildTrajectoryCurve();
+      }
+
+      function resetUserSettings() {
+        for (const key of SETTING_KEYS) {
+          state[key] = DEFAULT_SETTINGS[key];
+        }
+        try {
+          localStorage.removeItem(SETTINGS_STORAGE_KEY);
+          localStorage.removeItem(LEGACY_SETTINGS_KEY);
+        } catch (_) {}
+        syncAllSettingControlsFromState();
+        renderLiveFrame();
+        showToast('카메라·로고·텍스트·렌더 설정이 기본값으로 초기화되었습니다.', 'info');
+      }
+
+      function applyPreset(id) {
+        const p = STADIUM_PRESETS.find((x) => x.id === id) || STADIUM_PRESETS[0];
+        state.presetId = p.id; state.teamName = p.team; state.stadiumName = p.stadium;
+        state.countryCode = p.country; state.cityName = p.city;
+        state.lat = p.lat; state.lon = p.lon; state.alt = p.alt;
+        syncInputsFromState();
+        updateSurroundingCities();
+        rebuildTrajectoryCurve();
+        loadLogoSrc(makeDefaultCrestSvg(p));
+        if (viewer) renderLiveFrame();
+      }
+
+      async function runGlobalSearch() {
+        const q = ($('globalSearchInput').value || '').trim();
+        const box = $('searchResultsBox');
+        if (!q) { box.classList.add('hidden'); return; }
+        box.classList.remove('hidden');
+        box.innerHTML = '<div class="p-2.5 text-[11px] text-slate-400">전세계 구장/도시 검색 중...</div>';
+        try {
+          const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&limit=6&accept-language=en&q=${encodeURIComponent(q)}`);
+          const data = await res.json();
+          if (!Array.isArray(data) || data.length === 0) {
+            box.innerHTML = '<div class="p-2.5 text-[11px] text-amber-300">검색 결과가 없습니다. 영문 구장명으로 시도해보세요.</div>';
+            return;
+          }
+          box.innerHTML = '';
+          data.forEach((item) => {
+            const addr = item.address || {};
+            const name = item.name || (item.display_name || '').split(',')[0].trim();
+            const city = addr.city || addr.town || addr.village || addr.municipality || addr.state || name;
+            const cc = (addr.country_code || 'GL').toUpperCase();
+            const btn = document.createElement('button');
+            btn.className = 'w-full text-left px-2.5 py-2 hover:bg-emerald-500/15 cursor-pointer block';
+            btn.innerHTML = `<div class="flex items-center justify-between gap-2"><span class="text-[11px] font-bold text-white truncate">${name}</span><span class="text-[9px] font-mono px-1.5 py-0.5 rounded bg-slate-800 text-cyan-300">${cc}</span></div><div class="text-[10px] text-slate-400 truncate mt-0.5">${item.display_name || ''}</div>`;
+            btn.addEventListener('click', () => {
+              stopPlayback(false);
+              state.stadiumName = name; state.teamName = name; state.cityName = city; state.countryCode = cc;
+              state.lat = parseFloat(item.lat); state.lon = parseFloat(item.lon); state.alt = 50;
+              syncInputsFromState(); updateSurroundingCities(); rebuildTrajectoryCurve();
+              box.classList.add('hidden');
+              renderLiveFrame();
+              probeGroundHeight(true);
+              showToast(`적용 완료: ${name} (${city}, ${cc})`, 'success');
+            });
+            box.appendChild(btn);
+          });
+        } catch (err) {
+          box.innerHTML = '<div class="p-2.5 text-[11px] text-red-400">검색 실패. 네트워크를 확인하세요.</div>';
+        }
+      }
+
+      // Camera State Calculation (20.0s Continuous C2-smooth)
+      function computeCameraState(t) {
+        const ct = clamp(t, 0, TOTAL_DURATION);
+        const logR = rangeLogEvaluator ? rangeLogEvaluator(ct) : Math.log10(state.heroRange);
+        const range = Math.pow(10, logR);
+
+        const uOff = clamp(ct / 3.8, 0, 1);
+        const offDecay = Math.pow(1 - uOff, 2.6);
+        const targetLat = lerp(state.lat, state.countryCenterLat, offDecay * 0.65);
+        const targetLon = lerp(state.lon, state.countryCenterLon, offDecay * 0.65);
+        const targetAlt = state.alt + 18;
+
+        const safePitch = clamp(state.finalPitch, -40, -14);
+        const startHeading = ((state.finalHeading - state.orbitSweep) % 360 + 360) % 360;
+        const deltaToStart = shortestAngleDelta(0, startHeading);
+
+        let pitchDeg = -88, headingDeg = 0, fovDeg = 58;
+        if (ct <= 4.5) {
+          pitchDeg = -88; headingDeg = 0; fovDeg = 58;
+        } else if (ct <= 5.75) {
+          const k = smootherstep(4.5, 5.75, ct);
+          pitchDeg = lerp(-88, safePitch, k);
+          headingDeg = deltaToStart * k;
+          fovDeg = lerp(58, state.teleFov, k);
+        } else if (ct <= 14.0) {
+          const u = (ct - 5.75) / (14.0 - 5.75);
+          pitchDeg = safePitch;
+          headingDeg = deltaToStart + u * state.orbitSweep;
+          fovDeg = state.teleFov;
+        } else {
+          const u = (ct - 14.0) / (20.0 - 14.0);
+          const easeOut = 1 - Math.pow(1 - u, 2.2);
+          pitchDeg = Math.min(-14, safePitch + easeOut * 1.0);
+          headingDeg = deltaToStart + state.orbitSweep + easeOut * 10.0;
+          fovDeg = state.teleFov;
+        }
+
+        const blurStrength = (ct >= 4.5 && ct <= 5.75) ? Math.pow(Math.sin(((ct - 4.5) / 1.25) * Math.PI), 1.3) : 0;
+        let phaseLabel = '01 · NORTH-UP SPACE';
+        if (ct >= 1.2 && ct < 4.5) phaseLabel = '02 · GLOBAL MAP & EMBLEM';
+        else if (ct >= 4.5 && ct < 5.75) phaseLabel = '03 · RADIAL ZOOM BLUR';
+        else if (ct >= 5.75 && ct < 14.0) phaseLabel = '04 · LOW-ANGLE APPROACH + ORBIT';
+        else if (ct >= 14.0) phaseLabel = '05 · BROADCAST EASE-OUT DRIFT';
+
+        return { t:ct, range, targetLat, targetLon, targetAlt, pitchDeg, headingDeg, fovDeg, blurStrength, phaseLabel };
+      }
+
+      function applyCameraAtTime(t, isOffline = false, isPrecision = true) {
+        const cam = computeCameraState(t);
+        if (!viewer) return cam;
+        const center = Cesium.Cartesian3.fromDegrees(cam.targetLon, cam.targetLat, cam.targetAlt);
+        const transform = Cesium.Transforms.eastNorthUpToFixedFrame(center);
+        viewer.camera.frustum.fov = Cesium.Math.toRadians(cam.fovDeg);
+        viewer.camera.lookAtTransform(transform, new Cesium.HeadingPitchRange(Cesium.Math.toRadians(cam.headingDeg), Cesium.Math.toRadians(cam.pitchDeg), cam.range));
+        if (state.googleTileset) {
+          state.googleTileset.maximumScreenSpaceError = isOffline
+            ? (isPrecision ? state.offlineSse : Math.max(state.offlineSse, 8))
+            : (t > 2.5 && t < 5.8 ? 16 : 10);
+        }
+        viewer.scene.fog.enabled = state.useFog;
+        if (state.useFog) viewer.scene.fog.density = cam.range < 4000 ? 0.00025 : 0.00008;
+        return cam;
+      }
+
+      function projectCartesian(pos, transformInfo) {
+        if (!viewer) return null;
+        const win = Cesium.SceneTransforms.worldToWindowCoordinates
+          ? Cesium.SceneTransforms.worldToWindowCoordinates(viewer.scene, pos)
+          : Cesium.SceneTransforms.wgs84ToWindowCoordinates(viewer.scene, pos);
+        if (!win || !Number.isFinite(win.x) || !Number.isFinite(win.y)) return null;
+        if (transformInfo) return { x:(win.x - transformInfo.srcX) * transformInfo.scaleX, y:(win.y - transformInfo.srcY) * transformInfo.scaleY };
+        return { x:win.x, y:win.y };
+      }
+
+      function projectWorld(lon, lat, height, transformInfo) {
+        if (!viewer) return null;
+        return projectCartesian(Cesium.Cartesian3.fromDegrees(lon, lat, height), transformInfo);
+      }
+
+      // True 3D World-Space Stadium Title (Pure Vector 6-Layer Extrusion + Fast Line Draw Post-Typing)
+      function render3DStadiumText(ctx, w, h, t, transformInfo) {
+        if (!viewer || t < state.textStartSec || state.textSide === 'hidden') return;
+        const lines = state.stadiumName.split('/').map((x) => x.trim()).filter(Boolean);
+        if (lines.length === 0) lines.push('Stadium');
+        const totalChars = lines.reduce((acc, l) => acc + l.length, 0);
+        if (totalChars === 0) return;
+
+        const elapsed = t - state.textStartSec;
+        const charInterval = state.textTypeDur / Math.max(1, totalChars);
+        const popDur = 0.07;
+        const typingFinished = elapsed >= totalChars * charInterval + popDur;
+
+        const origin = Cesium.Cartesian3.fromDegrees(state.lon, state.lat, state.alt);
+        const enu = Cesium.Transforms.eastNorthUpToFixedFrame(origin);
+        const hRad = Cesium.Math.toRadians(state.finalHeading);
+        const sideSign = state.textSide === 'right' ? 1 : -1;
+
+        const anchorLocal = new Cesium.Cartesian3(sideSign * state.textDistM * Math.cos(hRad), sideSign * state.textDistM * (-Math.sin(hRad)), state.textAltM);
+        const P0 = Cesium.Matrix4.multiplyByPoint(enu, anchorLocal, new Cesium.Cartesian3());
+
+        const planeHeading = hRad + Cesium.Math.toRadians(state.textYawDeg);
+        const rightLocal = new Cesium.Cartesian3(Math.cos(planeHeading), -Math.sin(planeHeading), 0);
+        const backTilt = Cesium.Math.toRadians(6);
+        const forwardLocal = new Cesium.Cartesian3(Math.sin(planeHeading), Math.cos(planeHeading), 0);
+        const upLocal = new Cesium.Cartesian3(forwardLocal.x * Math.sin(backTilt), forwardLocal.y * Math.sin(backTilt), Math.cos(backTilt));
+        const normalLocal = Cesium.Cartesian3.normalize(Cesium.Cartesian3.cross(rightLocal, upLocal, new Cesium.Cartesian3()), new Cesium.Cartesian3());
+
+        const toWorldDir = (vec, m) => Cesium.Cartesian3.add(P0, Cesium.Matrix4.multiplyByPointAsVector(enu, Cesium.Cartesian3.multiplyByScalar(vec, m, new Cesium.Cartesian3()), new Cesium.Cartesian3()), new Cesium.Cartesian3());
+        const p0 = projectCartesian(P0, transformInfo);
+        const pRight = projectCartesian(toWorldDir(rightLocal, 10), transformInfo);
+        const pUp = projectCartesian(toWorldDir(upLocal, 10), transformInfo);
+        const pBack = projectCartesian(toWorldDir(normalLocal, -4), transformInfo);
+        if (!p0 || !pRight || !pUp || !pBack) return;
+
+        const vxX = (pRight.x - p0.x) / 10, vxY = (pRight.y - p0.y) / 10;
+        const vyX = (p0.x - pUp.x) / 10, vyY = (p0.y - pUp.y) / 10;
+        const extX = pBack.x - p0.x, extY = pBack.y - p0.y;
+        if (!Number.isFinite(vxX * vyY - vxY * vyX) || Math.abs(vxX * vyY - vxY * vyX) < 0.0001) return;
+
+        const fontPx = 28 * state.textSize;
+        const lineHeight = fontPx * 1.06;
+        const align = state.textSide === 'right' ? 'left' : 'right';
+
+        ctx.save();
+        ctx.font = `800 ${fontPx}px "Montserrat", "Noto Sans KR", sans-serif`;
+        const lineMetrics = lines.map((text) => ({ text, width:ctx.measureText(text).width }));
+
+        const drawLayer = (ox, oy, fill, stroke, sw, shadowBlur = 0) => {
+          ctx.save();
+          ctx.transform(vxX, vxY, vyX, vyY, p0.x + ox, p0.y + oy);
+          ctx.font = `800 ${fontPx}px "Montserrat", "Noto Sans KR", sans-serif`;
+          ctx.textBaseline = 'middle';
+          ctx.textAlign = 'left';
+          if (shadowBlur > 0) {
+            ctx.shadowColor = 'rgba(2,6,23,0.75)'; ctx.shadowBlur = shadowBlur;
+            ctx.shadowOffsetX = extX * 0.8; ctx.shadowOffsetY = extY * 0.8 + 4;
+          }
+          if (stroke && sw > 0) {
+            ctx.lineJoin = 'round';
+            ctx.lineWidth = sw;
+            ctx.strokeStyle = stroke;
+          }
+          ctx.fillStyle = fill;
+
+          if (typingFinished) {
+            // Fast pure-vector path: 1 stroke + 1 fill per line
+            for (let li = 0; li < lineMetrics.length; li++) {
+              const { text, width } = lineMetrics[li];
+              const y = (li - (lineMetrics.length - 1) / 2) * lineHeight;
+              const startX = align === 'right' ? -width : 0;
+              if (stroke && sw > 0) ctx.strokeText(text, startX, y);
+              ctx.fillText(text, startX, y);
+            }
+          } else {
+            let charIdx = 0;
+            for (let li = 0; li < lineMetrics.length; li++) {
+              const { text, width } = lineMetrics[li];
+              const y = (li - (lineMetrics.length - 1) / 2) * lineHeight;
+              let cx = align === 'right' ? -width : 0;
+              for (let ci = 0; ci < text.length; ci++) {
+                const ch = text[ci], chW = ctx.measureText(ch).width;
+                const appear = charIdx * charInterval;
+                charIdx++;
+                if (elapsed < appear) { cx += chW; continue; }
+                const dt = elapsed - appear;
+                if (dt >= popDur) {
+                  // Settled character: draw directly without extra transform
+                  if (stroke && sw > 0) ctx.strokeText(ch, cx, y);
+                  ctx.fillText(ch, cx, y);
+                } else {
+                  const popT = clamp(dt / popDur, 0, 1);
+                  const ease = 1 - Math.pow(1 - popT, 3);
+                  const sc = lerp(0.88, 1.0, ease);
+                  ctx.save();
+                  ctx.globalAlpha = ease;
+                  ctx.translate(cx + chW * 0.5, y);
+                  ctx.scale(sc, sc);
+                  if (stroke && sw > 0) ctx.strokeText(ch, -chW * 0.5, 0);
+                  ctx.fillText(ch, -chW * 0.5, 0);
+                  ctx.restore();
+                }
+                cx += chW;
+              }
+            }
+          }
+          ctx.restore();
+        };
+
+        // 6-layer 3D extrusion (shadow only on backmost layer k === 6)
+        for (let k = 6; k >= 1; k--) {
+          const f = k / 6;
+          drawLayer(extX * f, extY * f, `rgb(${Math.round(lerp(28, 72, 1 - f))},${Math.round(lerp(36, 85, 1 - f))},${Math.round(lerp(52, 108, 1 - f))})`, 'rgba(2,6,23,0.65)', 2.2, k === 6 ? 14 : 0);
+        }
+        // Metallic/White Broadcast Face Gradient
+        const grad = ctx.createLinearGradient(0, -lineHeight, 0, lineHeight);
+        grad.addColorStop(0, '#ffffff');
+        grad.addColorStop(0.65, '#f1f5f9');
+        grad.addColorStop(1, '#cbd5e1');
+        drawLayer(0, 0, grad, 'rgba(15,23,42,0.55)', 1.2, 0);
+        ctx.restore();
+      }
+
+      // Main 2D Broadcast Overlay Renderer
+      function renderOverlay(ctx, w, h, t, cam, transformInfo) {
+        const s = h / 1080;
+
+        // 1. High-altitude atmospheric dark-blue tint & soft cloud wisps (0.0s - 4.5s)
+        if (state.showHighClouds && t <= 4.7) {
+          const fade = 1 - smoothstep(3.8, 4.7, t);
+          if (fade > 0.01) {
+            ctx.save();
+            ctx.fillStyle = `rgba(6, 18, 42, ${0.26 * fade})`;
+            ctx.fillRect(0, 0, w, h);
+            for (const c of CLOUD_PATCHES) {
+              const cx = (c.x + t * c.vx) * w, cy = c.y * h;
+              const rx = c.rx * w, ry = c.ry * h;
+              ctx.save();
+              ctx.translate(cx, cy);
+              ctx.rotate(c.rot);
+              const g = ctx.createRadialGradient(0, 0, 0, 0, 0, Math.max(rx, ry));
+              g.addColorStop(0, `rgba(226, 238, 255, ${c.a * fade})`);
+              g.addColorStop(1, 'rgba(226, 238, 255, 0)');
+              ctx.fillStyle = g;
+              ctx.scale(1, ry / Math.max(1, rx));
+              ctx.beginPath();
+              ctx.arc(0, 0, rx, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.restore();
+            }
+            ctx.restore();
+          }
+        }
+
+        // 2. Atmospheric Dive Cloud Sweep (4.5s - 5.75s)
+        if (cam.blurStrength > 0.01) {
+          ctx.save();
+          const g = ctx.createRadialGradient(w / 2, h / 2, h * 0.12, w / 2, h / 2, h * 0.78);
+          g.addColorStop(0, `rgba(255,255,255,${0.14 * cam.blurStrength})`);
+          g.addColorStop(1, `rgba(203,213,225,${0.32 * cam.blurStrength})`);
+          ctx.fillStyle = g;
+          ctx.fillRect(0, 0, w, h);
+          ctx.restore();
+        }
+
+        // 3. Enlarged High-Altitude Map Labels (1.2s - 4.5s)
+        if (t >= 1.2 && t <= 4.5) {
+          const alpha = smoothstep(1.2, 1.8, t) * (1 - smoothstep(3.9, 4.5, t));
+          if (alpha > 0.01) {
+            const ms = s * state.mapLabelScale;
+            const placedBoxes = [];
+            const overlaps = (box) => placedBoxes.some((b) => !(box.x2 < b.x1 || box.x1 > b.x2 || box.y2 < b.y1 || box.y1 > b.y2));
+
+            // A) Target Club Emblem (64px) + Target City Name (32px bold)
+            const targetPt = projectWorld(state.lon, state.lat, state.alt, transformInfo);
+            if (targetPt) {
+              const pop = smootherstep(1.2, 1.75, t);
+              const diveScale = 1 + smoothstep(3.9, 4.5, t) * 0.35;
+              const embSize = 64 * ms * pop * diveScale;
+
+              placedBoxes.push({ x1:targetPt.x - embSize * 0.55, y1:targetPt.y - embSize * 0.55, x2:targetPt.x + embSize * 0.55, y2:targetPt.y + embSize * 0.55 });
+              ctx.save();
+              ctx.globalAlpha = alpha;
+              if (embSize > 4) {
+                const glow = ctx.createRadialGradient(targetPt.x, targetPt.y, embSize * 0.15, targetPt.x, targetPt.y, embSize * 0.75);
+                glow.addColorStop(0, 'rgba(255,255,255,0.34)');
+                glow.addColorStop(0.6, 'rgba(15,23,42,0.28)');
+                glow.addColorStop(1, 'rgba(15,23,42,0)');
+                ctx.fillStyle = glow;
+                ctx.beginPath(); ctx.arc(targetPt.x, targetPt.y, embSize * 0.75, 0, Math.PI * 2); ctx.fill();
+              }
+              if (cachedMapEmblemCanvas && embSize > 2) {
+                ctx.shadowColor = 'rgba(2,6,23,0.9)'; ctx.shadowBlur = 14 * s; ctx.shadowOffsetY = 4 * s;
+                ctx.drawImage(cachedMapEmblemCanvas, targetPt.x - embSize / 2, targetPt.y - embSize / 2, embSize, embSize);
+              }
+              if (state.cityName) {
+                const cityFontPx = Math.round(32 * ms);
+                ctx.font = `800 ${cityFontPx}px "Montserrat", "Noto Sans KR", sans-serif`;
+                ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+                const tx = targetPt.x + embSize * 0.58, ty = targetPt.y + 1 * s;
+                const tw = ctx.measureText(state.cityName).width;
+                placedBoxes.push({ x1:tx - 6 * ms, y1:ty - cityFontPx * 0.65, x2:tx + tw + 10 * ms, y2:ty + cityFontPx * 0.65 });
+                ctx.lineJoin = 'round'; ctx.lineWidth = Math.max(2, 4.5 * ms); ctx.strokeStyle = 'rgba(2,6,23,0.88)';
+                ctx.shadowColor = 'rgba(2,6,23,0.95)'; ctx.shadowBlur = 10 * s; ctx.shadowOffsetY = 2.5 * s;
+                ctx.strokeText(state.cityName, tx, ty);
+                ctx.shadowBlur = 0; ctx.shadowOffsetY = 0; ctx.fillStyle = '#ffffff';
+                ctx.fillText(state.cityName, tx, ty);
+              }
+              ctx.restore();
+            }
+
+            // B) Nearby Major Cities (19px + dot marker + collision avoidance)
+            if (state.showCityLabels && state.surroundingCities.length > 0) {
+              const subFontPx = Math.round(19 * ms);
+              const dotR = Math.max(2, 3.2 * ms);
+              ctx.font = `600 ${subFontPx}px "Montserrat", "Noto Sans KR", sans-serif`;
+              ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+              for (const city of state.surroundingCities) {
+                const pt = projectWorld(city.lon, city.lat, 0, transformInfo);
+                if (!pt || pt.x < 40 || pt.x > w - 40 || pt.y < 36 || pt.y > h - 36) continue;
+                const tw = ctx.measureText(city.name).width;
+                const lx = pt.x + dotR + 6 * ms, ly = pt.y;
+                const box = { x1:pt.x - dotR - 4 * ms, y1:ly - subFontPx * 0.65, x2:lx + tw + 8 * ms, y2:ly + subFontPx * 0.65 };
+                if (overlaps(box)) continue;
+                placedBoxes.push(box);
+
+                ctx.save();
+                ctx.globalAlpha = alpha * 0.92;
+                ctx.beginPath(); ctx.arc(pt.x, pt.y, dotR, 0, Math.PI * 2);
+                ctx.fillStyle = 'rgba(241,245,249,0.95)'; ctx.shadowColor = 'rgba(2,6,23,0.95)'; ctx.shadowBlur = 5 * s; ctx.fill();
+                ctx.lineWidth = Math.max(1, 1.5 * ms); ctx.strokeStyle = 'rgba(2,6,23,0.85)'; ctx.stroke();
+
+                ctx.lineJoin = 'round'; ctx.lineWidth = Math.max(1.5, 3.2 * ms); ctx.strokeStyle = 'rgba(2,6,23,0.85)';
+                ctx.shadowColor = 'rgba(2,6,23,0.92)'; ctx.shadowBlur = 6 * s; ctx.shadowOffsetY = 1.5 * s;
+                ctx.strokeText(city.name, lx, ly);
+                ctx.shadowBlur = 0; ctx.shadowOffsetY = 0; ctx.fillStyle = 'rgba(248,250,252,0.96)';
+                ctx.fillText(city.name, lx, ly);
+                ctx.restore();
+              }
+            }
+          }
+        }
+
+        // 4. Hero Club Crest Logo in sky margin above stadium roof (5.8s - 20.0s)
+        if (t >= 5.8 && cachedLogoCanvas) {
+          const fade = smoothstep(5.8, 6.4, t);
+          const pt = projectWorld(state.lon, state.lat, state.alt + state.logoAlt, transformInfo);
+          if (pt && fade > 0.01) {
+            const distScale = clamp(Math.pow(state.heroRange / Math.max(260, cam.range), 0.45), 0.38, 1.12);
+            const px = 280 * s * state.logoScale * distScale;
+            const cy = Math.max(h * 0.05 + px * 0.5, pt.y + state.logoOffsetY * s);
+            ctx.save();
+            ctx.globalAlpha = fade;
+            ctx.drawImage(cachedLogoCanvas, pt.x - px / 2, cy - px / 2, px, px);
+            ctx.restore();
+          }
+        }
+
+        // 5. True 3D World-Space Stadium Title
+        render3DStadiumText(ctx, w, h, t, transformInfo);
+      }
+
+      // Composite Frame Capture (7-pass Radial Zoom Blur)
+      function ensureRecordCanvasSize() {
+        const w = state.recordRes === '1080p' ? 1920 : 1280;
+        const h = state.recordRes === '1080p' ? 1080 : 720;
+        if (recordCanvas.width !== w || recordCanvas.height !== h) {
+          recordCanvas.width = w; recordCanvas.height = h;
+          blurScratchCanvas.width = w; blurScratchCanvas.height = h;
+        }
+      }
+
+      function renderCompositeSync(t, cam, skipSceneRender = false) {
+        if (!skipSceneRender) {
+          viewer.scene.initializeFrame();
+          viewer.scene.render();
+        }
+        const src = viewer.scene.canvas;
+        const dstW = recordCanvas.width, dstH = recordCanvas.height;
+        const srcRatio = src.width / src.height, dstRatio = dstW / dstH;
+        let cropW = src.width, cropH = src.height, srcX = 0, srcY = 0;
+        if (srcRatio > dstRatio) { cropW = src.height * dstRatio; srcX = (src.width - cropW) / 2; }
+        else { cropH = src.width / dstRatio; srcY = (src.height - cropH) / 2; }
+
+        recordCtx.globalAlpha = 1.0;
+        recordCtx.drawImage(src, srcX, srcY, cropW, cropH, 0, 0, dstW, dstH);
+
+        if (state.useRadialBlur && cam.blurStrength > 0.01) {
+          blurScratchCtx.globalAlpha = 1.0;
+          blurScratchCtx.drawImage(recordCanvas, 0, 0);
+          const passes = 7, maxScale = 0.24 * cam.blurStrength;
+          recordCtx.save();
+          for (let p = 1; p <= passes; p++) {
+            const frac = p / passes, sc = 1 + frac * maxScale;
+            const sw = dstW * sc, sh = dstH * sc;
+            recordCtx.globalAlpha = (1 - frac * 0.72) * 0.26 * cam.blurStrength;
+            recordCtx.drawImage(blurScratchCanvas, (dstW - sw) / 2, (dstH - sh) / 2, sw, sh);
+          }
+          recordCtx.restore();
+        }
+
+        const c2bX = src.width / Math.max(1, src.clientWidth);
+        const c2bY = src.height / Math.max(1, src.clientHeight);
+        renderOverlay(recordCtx, dstW, dstH, t, cam, { srcX:srcX / c2bX, srcY:srcY / c2bY, scaleX:(dstW / cropW) * c2bX, scaleY:(dstH / cropH) * c2bY });
+      }
+
+      function syncTimelineUI(t, cam) {
+        const sc = $('timelineScrubber');
+        if (sc && document.activeElement !== sc) sc.value = t.toFixed(2);
+        if ($('scrubberTimeText')) $('scrubberTimeText').textContent = t.toFixed(1);
+        if (cam && $('phaseBadge')) $('phaseBadge').textContent = cam.phaseLabel;
+      }
+
+      function renderLiveFrame() {
+        if (!viewer) { syncTimelineUI(state.currentTime, computeCameraState(state.currentTime)); return; }
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const cw = window.innerWidth, ch = window.innerHeight;
+        if (overlayCanvas.width !== Math.round(cw * dpr) || overlayCanvas.height !== Math.round(ch * dpr)) {
+          overlayCanvas.width = Math.round(cw * dpr); overlayCanvas.height = Math.round(ch * dpr);
+        }
+        const cam = applyCameraAtTime(state.currentTime, false);
+        viewer.scene.initializeFrame();
+        viewer.scene.render();
+        overlayCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        overlayCtx.clearRect(0, 0, cw, ch);
+        renderOverlay(overlayCtx, cw, ch, state.currentTime, cam, null);
+        if (state.isRealtimeRecording) renderCompositeSync(state.currentTime, cam, true);
+        syncTimelineUI(state.currentTime, cam);
+      }
+
+      function mainLoop(now) {
+        requestAnimationFrame(mainLoop);
+        fpsFrames++;
+        if (now - fpsLast >= 500) {
+          const fps = Math.round((fpsFrames * 1000) / (now - fpsLast));
+          fpsFrames = 0; fpsLast = now;
+          if ($('fpsText')) {
+            $('fpsText').textContent = `${fps} FPS`;
+            $('fpsText').className = fps >= 40 ? 'text-emerald-300' : fps >= 20 ? 'text-amber-300' : 'text-red-400';
+            $('fpsDot').className = 'w-2 h-2 rounded-full ' + (fps >= 40 ? 'bg-emerald-400' : fps >= 20 ? 'bg-amber-400' : 'bg-red-500');
+          }
+        }
+        if (state.isOfflineRendering) return;
+        if (state.isPlaying) {
+          state.currentTime = state.playStartOffset + (performance.now() - state.playStartPerf) / 1000;
+          if (state.currentTime >= TOTAL_DURATION) {
+            state.currentTime = TOTAL_DURATION;
+            renderLiveFrame();
+            stopPlayback(true);
+            return;
+          }
+        }
+        renderLiveFrame();
+      }
+
+      function updatePlayIcon() {
+        if ($('transportPlayIcon')) $('transportPlayIcon').innerHTML = state.isPlaying ? '<path d="M6 5h4v14H6zm8 0h4v14h-4z"/>' : '<path d="M8 5v14l11-7z"/>';
+      }
+
+      function startPlayback({ fromStart = false, cinema = false, withWebm = false } = {}) {
+        if (state.isOfflineRendering) return;
+        if (fromStart || state.currentTime >= TOTAL_DURATION - 0.05) state.currentTime = 0;
+        if (cinema) setCinemaMode(true);
+        state.isPlaying = true;
+        state.playStartPerf = performance.now();
+        state.playStartOffset = state.currentTime;
+        updatePlayIcon();
+        if (state.bgmAudioEl) { try { state.bgmAudioEl.currentTime = state.currentTime; state.bgmAudioEl.play().catch(() => {}); } catch (_) {} }
+        if (withWebm) startRealtimeRecording();
+      }
+
+      function stopPlayback(finished = false) {
+        state.isPlaying = false;
+        updatePlayIcon();
+        if (state.bgmAudioEl) { try { state.bgmAudioEl.pause(); } catch (_) {} }
+        if (state.isRealtimeRecording) stopRealtimeRecording(finished);
+      }
+
+      async function probeGroundHeight(silent = false) {
+        if (!viewer) { if (!silent) showToast('3D 엔진 준비 중입니다.', 'info'); return; }
+        try {
+          const carto = Cesium.Cartographic.fromDegrees(state.lon, state.lat);
+          let h = viewer.scene.sampleHeight(carto);
+          if (!Number.isFinite(h) && viewer.scene.globe && viewer.scene.globe.getHeight) h = viewer.scene.globe.getHeight(carto);
+          if (Number.isFinite(h) && h > -50 && h < 4500) {
+            state.alt = Math.round(h);
+            $('elevInput').value = state.alt;
+            renderLiveFrame();
+            if (!silent) showToast(`지면 높이 자동측정 완료: ${state.alt}m`, 'success');
+            return;
+          }
+          if (!silent) showToast('구장 근처(15s 최종구도)에서 3D 타일 로드 후 다시 눌러주세요.', 'info');
+        } catch (_) { if (!silent) showToast('지면 높이 측정 실패', 'error'); }
+      }
+
+      async function enableGoogle3D(apiKey, silent = false) {
+        if (!viewer) { showToast('CesiumJS가 로드되지 않았습니다.', 'error'); return; }
+        const key = (apiKey || '').trim();
+        if (!key) { showToast('Google 3D Tiles API 키를 입력하세요.', 'error'); return; }
+        try { localStorage.setItem(API_KEY_STORAGE, key); } catch (_) {}
+        try {
+          if (!silent) showToast('Google 3D 타일 로딩 중...', 'info');
+          if (state.googleTileset) { viewer.scene.primitives.remove(state.googleTileset); state.googleTileset = null; }
+          const tileset = await Cesium.Cesium3DTileset.fromUrl(`https://tile.googleapis.com/v1/3dtiles/root.json?key=${encodeURIComponent(key)}`, {
+            showCreditsOnScreen: true,
+            maximumScreenSpaceError: 10,
+            skipLevelOfDetail: false,
+            loadSiblings: true,
+            cullRequestsWhileMoving: false,
+            foveatedScreenSpaceError: false,
+            dynamicScreenSpaceError: false,
+            cacheBytes: 1536 * 1024 * 1024,
+            maximumCacheOverflowBytes: 512 * 1024 * 1024,
+          });
+          viewer.scene.primitives.add(tileset);
+          viewer.scene.globe.show = false;
+          state.googleTileset = tileset; state.isGoogle3D = true;
+          $('modeDot').className = 'w-2 h-2 rounded-full bg-cyan-400';
+          $('modeBadgeText').className = 'text-[11px] font-semibold text-cyan-300';
+          $('modeBadgeText').textContent = 'Google 3D 타일 모드';
+          renderLiveFrame();
+          if (!silent) showToast('Google 3D 타일 적용 완료!', 'success');
+        } catch (err) {
+          disableGoogle3D(true);
+          showToast('Google 3D 키 인증 실패. Map Tiles API 설정을 확인하세요.', 'error');
+        }
+      }
+
+      function disableGoogle3D(silent = false) {
+        if (state.googleTileset && viewer) { viewer.scene.primitives.remove(state.googleTileset); state.googleTileset = null; }
+        if (viewer) viewer.scene.globe.show = true;
+        state.isGoogle3D = false;
+        $('modeDot').className = 'w-2 h-2 rounded-full bg-emerald-400';
+        $('modeBadgeText').className = 'text-[11px] font-semibold text-emerald-300';
+        $('modeBadgeText').textContent = '기본 위성 모드 (무료)';
+        if (!silent) showToast('기본 무료 위성 모드로 전환했습니다.', 'info');
+        if (viewer) renderLiveFrame();
+      }
+
+      // Offline WebCodecs MP4 Renderer (v8.7.8 Hybrid Fast MP4 v2)
+      const formatMMSS = (sec) => { const s = Math.max(0, Math.round(sec)); return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
+
+      async function waitTilesReady(maxMs = 8000, requiredStableTicks = 2) {
+        if (!viewer) return;
+        const t0 = performance.now();
+        let stableTicks = 0;
+
+        // Run 2 pre-check renders so Cesium queues newly framed tile requests
+        viewer.scene.initializeFrame();
+        viewer.scene.render();
+        await sleep(16);
+        if (state.cancelOfflineRender) return;
+        viewer.scene.initializeFrame();
+        viewer.scene.render();
+
+        while ((performance.now() - t0) < maxMs && !state.cancelOfflineRender) {
+          viewer.scene.initializeFrame();
+          viewer.scene.render();
+
+          const globeReady = !viewer.scene.globe.show || viewer.scene.globe.tilesLoaded;
+          const ts = state.googleTileset;
+          const st = ts && (ts._statistics || ts.statistics);
+          const tilesetReady = !ts || (ts.tilesLoaded && (!st || ((st.numberOfPendingRequests || 0) === 0 && (st.numberOfTilesProcessing || 0) === 0)));
+
+          if (globeReady && tilesetReady) {
+            stableTicks++;
+            if (stableTicks >= requiredStableTicks) break;
+          } else {
+            stableTicks = 0;
+          }
+          await sleep(35);
+        }
+      }
+
+      async function getSupportedVideoConfigs(w, h, fps) {
+        const list = [
+          { label:'H.264 HW High', codec:'avc1.640028', width:w, height:h, bitrate:20_000_000, framerate:fps, hardwareAcceleration:'prefer-hardware', avc:{ format:'avc' } },
+          { label:'H.264 HW Main', codec:'avc1.4d0028', width:w, height:h, bitrate:16_000_000, framerate:fps, hardwareAcceleration:'prefer-hardware', avc:{ format:'avc' } },
+          { label:'H.264 SW Main', codec:'avc1.4d0028', width:w, height:h, bitrate:14_000_000, framerate:fps, hardwareAcceleration:'prefer-software', avc:{ format:'avc' } },
+          { label:'H.264 SW Base', codec:'avc1.42002a', width:w, height:h, bitrate:12_000_000, framerate:fps, hardwareAcceleration:'prefer-software', avc:{ format:'avc' } },
+        ];
+        const ok = [];
+        for (const c of list) { try { const r = await VideoEncoder.isConfigSupported(c); if (r && r.supported) ok.push(c); } catch (_) {} }
+        return ok;
+      }
+
+      async function startOfflineMp4Render() {
+        if (!viewer) { showToast('3D 엔진이 준비되지 않았습니다.', 'error'); return; }
+        if (typeof VideoEncoder === 'undefined' || typeof VideoFrame === 'undefined') { showToast('WebCodecs 미지원 브라우저입니다. 실시간 (.mp4) 녹화를 이용하세요.', 'error'); return; }
+        if (typeof Mp4Muxer === 'undefined' || !Mp4Muxer.Muxer) { showToast('mp4-muxer 로드 실패.', 'error'); return; }
+
+        stopPlayback(false);
+        const wasCinema = state.cinemaMode;
+        setCinemaMode(true);
+        state.isOfflineRendering = true; state.cancelOfflineRender = false;
+
+        const modal = $('renderModal');
+        modal.classList.remove('hidden'); modal.classList.add('flex');
+        $('renderProgressBar').style.width = '0%'; $('renderPercentText').textContent = '0%';
+        $('renderSpeedText').textContent = '- ms/f'; $('renderCodecBadge').textContent = 'Probing...';
+
+        const containerEl = $('cesiumContainer');
+        const prevStyle = containerEl.getAttribute('style') || '';
+        const prevRes = viewer.resolutionScale, prevMsaa = viewer.scene.msaaSamples, prevFxaa = viewer.scene.postProcessStages.fxaa.enabled, prevFog = viewer.scene.fog.enabled;
+
+        let prevTilesetSettings = null;
+        if (state.googleTileset) {
+          prevTilesetSettings = {
+            cullRequestsWhileMoving: state.googleTileset.cullRequestsWhileMoving,
+            foveatedScreenSpaceError: state.googleTileset.foveatedScreenSpaceError,
+            skipLevelOfDetail: state.googleTileset.skipLevelOfDetail,
+            dynamicScreenSpaceError: state.googleTileset.dynamicScreenSpaceError,
+            loadSiblings: state.googleTileset.loadSiblings,
+            cacheBytes: state.googleTileset.cacheBytes,
+            maximumCacheOverflowBytes: state.googleTileset.maximumCacheOverflowBytes,
+            maximumScreenSpaceError: state.googleTileset.maximumScreenSpaceError,
+          };
+        }
+
+        ensureRecordCanvasSize();
+        const outW = recordCanvas.width, outH = recordCanvas.height, fps = state.exportFps, totalFrames = Math.round(TOTAL_DURATION * fps);
+        let videoEncoder = null, encoderError = null;
+
+        try {
+          $('renderStatusMsg').textContent = '코덱 지원 여부 검사 중...';
+          const configs = await getSupportedVideoConfigs(outW, outH, fps);
+          if (configs.length === 0) throw new Error('지원되는 H.264 인코더가 없습니다.');
+
+          let decodedAudio = null, audioOk = false;
+          const audioCfg = { codec:'mp4a.40.2', numberOfChannels:2, sampleRate:48000, bitrate:192_000 };
+          if (state.bgmFile && typeof AudioEncoder !== 'undefined' && typeof AudioData !== 'undefined') {
+            try {
+              const chk = await AudioEncoder.isConfigSupported(audioCfg);
+              audioOk = Boolean(chk && chk.supported);
+              if (audioOk) {
+                const actx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate:48000 });
+                decodedAudio = await actx.decodeAudioData(await state.bgmFile.arrayBuffer());
+                await actx.close();
+              }
+            } catch (_) { decodedAudio = null; audioOk = false; }
+          }
+
+          containerEl.style.cssText = `position:fixed;top:0;left:0;width:${outW}px;height:${outH}px;z-index:5;`;
+          viewer.resolutionScale = 1.0;
+          viewer.scene.msaaSamples = state.useAA ? 4 : 1;
+          viewer.scene.postProcessStages.fxaa.enabled = state.useAA;
+          viewer.scene.fog.enabled = state.useFog;
+          viewer.resize();
+          await nextFrame();
+
+          if (state.googleTileset) {
+            state.googleTileset.cullRequestsWhileMoving = false;
+            state.googleTileset.foveatedScreenSpaceError = false;
+            state.googleTileset.skipLevelOfDetail = false;
+            state.googleTileset.dynamicScreenSpaceError = false;
+            state.googleTileset.loadSiblings = true;
+            state.googleTileset.cacheBytes = 1536 * 1024 * 1024;
+            state.googleTileset.maximumCacheOverflowBytes = 512 * 1024 * 1024;
+            state.googleTileset.maximumScreenSpaceError = state.offlineSse;
+          }
+
+          const { Muxer, ArrayBufferTarget } = Mp4Muxer;
+          const muxerOpts = { target:new ArrayBufferTarget(), video:{ codec:'avc', width:outW, height:outH }, fastStart:'in-memory' };
+          if (decodedAudio && audioOk) muxerOpts.audio = { codec:'aac', numberOfChannels:2, sampleRate:48000 };
+          const muxer = new Muxer(muxerOpts);
+
+          let activeCfg = null;
+          for (const cfg of configs) {
+            if (videoEncoder && videoEncoder.state !== 'closed') { try { videoEncoder.close(); } catch (_) {} }
+            encoderError = null;
+            videoEncoder = new VideoEncoder({ output:(c, m) => muxer.addVideoChunk(c, m), error:(e) => { encoderError = e instanceof Error ? e : new Error(String(e)); } });
+            videoEncoder.configure(cfg);
+            await sleep(30);
+            if (videoEncoder.state === 'configured' && !encoderError) { activeCfg = cfg; break; }
+          }
+          if (!activeCfg) throw new Error('인코더 초기화 실패: ' + (encoderError?.message || 'closed'));
+
+          $('renderCodecBadge').textContent = activeCfg.label;
+
+          const textPrecisionStartSec = Math.max(0, state.textStartSec - 0.5);
+          const lightSyncInterval = Math.max(1, Math.round(fps * 0.5));
+
+          // 5-point Pre-warm pass before main encoding loop (covers t=5.5 and t=6.5 landing viewpoints)
+          if (state.googleTileset) {
+            if (state.useHybridRender) {
+              const prewarmTimes = [0.0, 5.5, 6.5, textPrecisionStartSec, TOTAL_DURATION - 0.5];
+              for (let idx = 0; idx < prewarmTimes.length; idx++) {
+                if (state.cancelOfflineRender) break;
+                const wt = prewarmTimes[idx];
+                const isPrecWarm = (wt >= LANDING_SYNC_START && wt <= LANDING_SYNC_END) || wt >= textPrecisionStartSec;
+                $('renderStatusMsg').textContent = `하이브리드 3D 타일 사전 예열 중 (${idx + 1}/${prewarmTimes.length} · ${wt.toFixed(1)}s)...`;
+                applyCameraAtTime(wt, true, isPrecWarm);
+                await waitTilesReady(isPrecWarm ? 9000 : 3500, isPrecWarm ? 2 : 1);
+              }
+            } else {
+              const prewarmTimes = [5.5, 6.5, 10.5, 14.5, 19.5];
+              for (let idx = 0; idx < prewarmTimes.length; idx++) {
+                if (state.cancelOfflineRender) break;
+                const pt = prewarmTimes[idx];
+                $('renderStatusMsg').textContent = `3D 타일 사전 예열 중 (${idx + 1}/${prewarmTimes.length} · ${pt.toFixed(1)}s)...`;
+                applyCameraAtTime(pt, true, true);
+                await waitTilesReady(9000, 2);
+              }
+            }
+          }
+
+          if (state.cancelOfflineRender) { showToast('오프라인 렌더링이 취소되었습니다.', 'info'); return; }
+
+          const tStart = performance.now();
+          let enteredLandingPrecision = false;
+          let enteredTextPrecision = false;
+
+          for (let i = 0; i < totalFrames; i++) {
+            if (state.cancelOfflineRender) break;
+            const t = i / fps;
+            const isLandingZone = t >= LANDING_SYNC_START && t <= LANDING_SYNC_END;
+            const isTextZone = t >= textPrecisionStartSec;
+            const isPrecision = !state.useHybridRender || isLandingZone || isTextZone;
+            const cam = applyCameraAtTime(t, true, isPrecision);
+
+            if (state.useHybridRender) {
+              if (isLandingZone) {
+                $('renderStatusMsg').textContent = `하이브리드 착지 정밀 동기화 (${LANDING_SYNC_START.toFixed(1)}s~${LANDING_SYNC_END.toFixed(1)}s)...`;
+              } else if (isTextZone) {
+                $('renderStatusMsg').textContent = `하이브리드 텍스트 정밀 동기화 (${textPrecisionStartSec.toFixed(1)}s~20.0s)...`;
+              } else {
+                const isLightSyncTick = (i === 0) || (i % lightSyncInterval === 0);
+                $('renderStatusMsg').textContent = isLightSyncTick
+                  ? `하이브리드 고속 구간 · 0.5초 주기 경량 동기화 (${t.toFixed(1)}s)...`
+                  : `하이브리드 고속 통과 중 (${t.toFixed(1)}s)...`;
+              }
+            } else {
+              $('renderStatusMsg').textContent = `전체 정밀 MP4 인코딩 중 (${outW}x${outH} @ ${fps}fps)...`;
+            }
+
+            if (state.googleTileset) {
+              if (!state.useHybridRender) {
+                await waitTilesReady(8000, 2);
+              } else if (isLandingZone) {
+                if (!enteredLandingPrecision) {
+                  enteredLandingPrecision = true;
+                  await waitTilesReady(12000, 3);
+                } else {
+                  await waitTilesReady(8000, 2);
+                }
+              } else if (isTextZone) {
+                if (!enteredTextPrecision) {
+                  enteredTextPrecision = true;
+                  await waitTilesReady(12000, 3);
+                } else {
+                  await waitTilesReady(8000, 2);
+                }
+              } else if (i === 0) {
+                await waitTilesReady(4000, 1);
+              } else if (i % lightSyncInterval === 0) {
+                await waitTilesReady(2500, 1);
+              }
+            }
+            if (state.cancelOfflineRender) break;
+
+            while (videoEncoder.encodeQueueSize > 5 && videoEncoder.state === 'configured' && !encoderError && !state.cancelOfflineRender) await sleep(12);
+            if (state.cancelOfflineRender) break;
+            if (encoderError || videoEncoder.state !== 'configured') throw new Error('인코더 중단: ' + (encoderError?.message || 'closed'));
+
+            renderCompositeSync(t, cam, false);
+            const vf = new VideoFrame(recordCanvas, { timestamp:Math.round((i * 1_000_000) / fps), duration:Math.round(1_000_000 / fps) });
+            try { videoEncoder.encode(vf, { keyFrame:i % (fps * 2) === 0 }); } finally { vf.close(); }
+
+            if (i === 0 || i % 10 === 0 || i === totalFrames - 1) previewCtx.drawImage(recordCanvas, 0, 0, previewCanvas.width, previewCanvas.height);
+            const pct = Math.round(((i + 1) / totalFrames) * 100);
+            const elMs = performance.now() - tStart;
+            $('renderProgressBar').style.width = `${pct}%`;
+            $('renderPercentText').textContent = `${pct}%`;
+            $('renderFrameText').textContent = `${i + 1} / ${totalFrames}`;
+            $('renderElapsedText').textContent = formatMMSS(elMs / 1000);
+            $('renderEtaText').textContent = i > 2 ? formatMMSS(((elMs / 1000) / (i + 1)) * (totalFrames - i - 1)) : '계산 중...';
+            $('renderSpeedText').textContent = `${Math.round(elMs / (i + 1))} ms/f`;
+            if (i % 3 === 0) await sleep(0);
+          }
+
+          if (state.cancelOfflineRender) { showToast('오프라인 렌더링이 취소되었습니다.', 'info'); return; }
+          $('renderStatusMsg').textContent = '비디오 스트림 마무리 중...';
+          await videoEncoder.flush();
+          if (videoEncoder.state !== 'closed') videoEncoder.close();
+
+          if (decodedAudio && audioOk) {
+            let aEnc = null, aErr = null;
+            try {
+              $('renderStatusMsg').textContent = 'BGM 오디오 믹싱 중...';
+              aEnc = new AudioEncoder({ output:(c, m) => muxer.addAudioChunk(c, m), error:(e) => { aErr = e; } });
+              aEnc.configure(audioCfg);
+              await sleep(20);
+              const sr = 48000, totalSamples = Math.round(TOTAL_DURATION * sr);
+              const ch0 = decodedAudio.getChannelData(0), ch1 = decodedAudio.numberOfChannels > 1 ? decodedAudio.getChannelData(1) : ch0;
+              for (let off = 0; off < totalSamples; off += 1024) {
+                if (aErr || aEnc.state !== 'configured') break;
+                const len = Math.min(1024, totalSamples - off), planar = new Float32Array(len * 2);
+                for (let k = 0; k < len; k++) { const idx = off + k; planar[k] = idx < ch0.length ? ch0[idx] : 0; planar[len + k] = idx < ch1.length ? ch1[idx] : 0; }
+                const ad = new AudioData({ format:'f32-planar', sampleRate:sr, numberOfFrames:len, numberOfChannels:2, timestamp:Math.round((off * 1_000_000) / sr), data:planar });
+                try { aEnc.encode(ad); } finally { ad.close(); }
+              }
+              if (!aErr && aEnc.state === 'configured') await aEnc.flush();
+            } catch (_) {} finally { if (aEnc && aEnc.state !== 'closed') try { aEnc.close(); } catch (_) {} }
+          }
+
+          muxer.finalize();
+          const url = URL.createObjectURL(new Blob([muxer.target.buffer], { type:'video/mp4' }));
+          const a = document.createElement('a');
+          const safeName = state.stadiumName.replace(/[\/|\n]/g, '_').replace(/[^a-zA-Z0-9가-힣_-]/g, '');
+          a.href = url; a.download = `${safeName || 'stadium'}_v8.7.8_${state.recordRes}_${fps}fps.mp4`;
+          document.body.appendChild(a); a.click(); document.body.removeChild(a);
+          setTimeout(() => URL.revokeObjectURL(url), 10000);
+          showToast(`${a.download} 저장 완료!`, 'success');
+        } catch (err) {
+          showToast(`MP4 오류: ${err?.message || '알 수 없는 오류'}`, 'error');
+        } finally {
+          if (videoEncoder && videoEncoder.state !== 'closed') try { videoEncoder.close(); } catch (_) {}
+          if (prevStyle) containerEl.setAttribute('style', prevStyle); else containerEl.removeAttribute('style');
+          viewer.resolutionScale = prevRes; viewer.scene.msaaSamples = prevMsaa;
+          viewer.scene.postProcessStages.fxaa.enabled = prevFxaa; viewer.scene.fog.enabled = prevFog;
+          if (state.googleTileset && prevTilesetSettings) {
+            state.googleTileset.cullRequestsWhileMoving = prevTilesetSettings.cullRequestsWhileMoving;
+            state.googleTileset.foveatedScreenSpaceError = prevTilesetSettings.foveatedScreenSpaceError;
+            state.googleTileset.skipLevelOfDetail = prevTilesetSettings.skipLevelOfDetail;
+            state.googleTileset.dynamicScreenSpaceError = prevTilesetSettings.dynamicScreenSpaceError;
+            state.googleTileset.loadSiblings = prevTilesetSettings.loadSiblings;
+            state.googleTileset.cacheBytes = prevTilesetSettings.cacheBytes;
+            state.googleTileset.maximumCacheOverflowBytes = prevTilesetSettings.maximumCacheOverflowBytes;
+            state.googleTileset.maximumScreenSpaceError = prevTilesetSettings.maximumScreenSpaceError;
+          }
+          state.isOfflineRendering = false;
+          modal.classList.add('hidden'); modal.classList.remove('flex');
+          if (!wasCinema) setCinemaMode(false);
+          viewer.resize(); renderLiveFrame();
+        }
+      }
+
+      // Realtime MP4 Recording (with WebM Fallback)
+      function startRealtimeRecording() {
+        try {
+          ensureRecordCanvasSize();
+          const stream = recordCanvas.captureStream(state.exportFps || 30);
+          if (state.bgmAudioEl && state.bgmAudioEl.captureStream) { try { state.bgmAudioEl.captureStream().getAudioTracks().forEach((tr) => stream.addTrack(tr)); } catch (_) {} }
+          const mime = [
+            'video/mp4;codecs=avc1.640028,mp4a.40.2',
+            'video/mp4;codecs=avc1.4d0028,mp4a.40.2',
+            'video/mp4;codecs=avc1,mp4a.40.2',
+            'video/mp4',
+            'video/webm;codecs=vp9,opus',
+            'video/webm;codecs=vp8,opus',
+            'video/webm',
+          ].find((m) => MediaRecorder.isTypeSupported(m)) || 'video/webm';
+          const ext = mime.startsWith('video/mp4') ? 'mp4' : 'webm';
+          state.recordedChunks = [];
+          state.mediaRecorder = new MediaRecorder(stream, {
+            mimeType: mime,
+            videoBitsPerSecond: state.recordRes === '1080p' ? 18_000_000 : 12_000_000,
+          });
+          state.mediaRecorder.ondataavailable = (e) => { if (e.data && e.data.size > 0) state.recordedChunks.push(e.data); };
+          state.mediaRecorder.onstop = () => {
+            const url = URL.createObjectURL(new Blob(state.recordedChunks, { type: mime }));
+            const a = document.createElement('a');
+            const safeName = state.stadiumName.replace(/[\/|\n]/g, '_').replace(/[^a-zA-Z0-9가-힣_-]/g, '');
+            a.href = url; a.download = `${safeName || 'stadium'}_v8.7.8_realtime.${ext}`;
+            document.body.appendChild(a); a.click(); document.body.removeChild(a);
+            setTimeout(() => URL.revokeObjectURL(url), 10000);
+            showToast(ext === 'mp4' ? `${a.download} 저장 완료!` : `${a.download} 저장 완료! (MP4 미지원 환경으로 WebM 폴백)`, 'success');
+          };
+          state.mediaRecorder.start(250);
+          state.isRealtimeRecording = true;
+          if ($('recordingBadgeText')) $('recordingBadgeText').textContent = `실시간 ${ext.toUpperCase()} 녹화 중...`;
+          $('recordingBadge').classList.remove('hidden'); $('recordingBadge').classList.add('flex');
+        } catch (_) { showToast('실시간 녹화 시작 실패', 'error'); }
+      }
+
+      function stopRealtimeRecording(save = true) {
+        state.isRealtimeRecording = false;
+        $('recordingBadge').classList.add('hidden'); $('recordingBadge').classList.remove('flex');
+        if (state.mediaRecorder && state.mediaRecorder.state !== 'inactive') {
+          if (!save) state.mediaRecorder.onstop = null;
+          try { state.mediaRecorder.stop(); } catch (_) {}
+        }
+        state.mediaRecorder = null;
+      }
+
+      // =====================================================================
+      // BIND ALL UI CONTROLS BEFORE CESIUM INITIALIZATION
+      // =====================================================================
+      const presetSelect = $('presetSelect');
+      if (presetSelect) {
+        STADIUM_PRESETS.forEach((p) => {
+          const opt = document.createElement('option');
+          opt.value = p.id;
+          opt.textContent = `[${p.country}] ${p.team} — ${p.stadium.replace(/\s*\/\s*/g, ' ')}`;
+          presetSelect.appendChild(opt);
+        });
+      }
+
+      on('globalSearchBtn', 'click', () => runGlobalSearch());
+      on('globalSearchInput', 'keydown', (e) => { if (e.key === 'Enter') runGlobalSearch(); });
+      on('hideUiBtn', 'click', () => setCinemaMode(true));
+      on('showUiBtn', 'click', () => setCinemaMode(false));
+      window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !state.isOfflineRendering) setCinemaMode(!state.cinemaMode); });
+
+      on('toggleApiSectionBtn', 'click', () => $('apiSection').classList.toggle('hidden'));
+      on('applyGoogle3dBtn', 'click', () => enableGoogle3D($('googleApiKeyInput').value, false));
+      on('resetSatelliteBtn', 'click', () => disableGoogle3D(false));
+
+      on('presetSelect', 'change', (e) => { stopPlayback(false); applyPreset(e.target.value); });
+      on('teamNameInput', 'input', (e) => { state.teamName = e.target.value; });
+      on('countryCodeInput', 'input', (e) => { state.countryCode = e.target.value.trim().toUpperCase(); updateSurroundingCities(); renderLiveFrame(); });
+      on('stadiumNameInput', 'input', (e) => { state.stadiumName = e.target.value; renderLiveFrame(); });
+      on('cityNameInput', 'input', (e) => { state.cityName = e.target.value; updateSurroundingCities(); renderLiveFrame(); });
+      on('latInput', 'change', (e) => { const v = parseFloat(e.target.value); if (Number.isFinite(v)) { state.lat = v; updateSurroundingCities(); renderLiveFrame(); } });
+      on('lonInput', 'change', (e) => { const v = parseFloat(e.target.value); if (Number.isFinite(v)) { state.lon = v; updateSurroundingCities(); renderLiveFrame(); } });
+      on('elevInput', 'change', (e) => { const v = parseFloat(e.target.value); if (Number.isFinite(v)) { state.alt = v; renderLiveFrame(); } });
+      on('probeGroundBtn', 'click', () => probeGroundHeight(false));
+
+      on('emblemUploadInput', 'change', (e) => {
+        const f = e.target.files && e.target.files[0]; if (!f) return;
+        const r = new FileReader(); r.onload = (ev) => { loadLogoSrc(ev.target.result); showToast(`로고 적용됨: ${f.name}`, 'success'); };
+        r.readAsDataURL(f); e.target.value = '';
+      });
+      on('resetEmblemBtn', 'click', () => { const p = STADIUM_PRESETS.find((x) => x.id === state.presetId) || STADIUM_PRESETS[0]; loadLogoSrc(makeDefaultCrestSvg(p)); });
+
+      // FM Local Logo Pack Search
+      let fmSearchTimer = null;
+      async function refreshFmLogoStatus() {
+        try {
+          const res = await fetch('/api/fm-logos/status');
+          if (!res.ok) throw new Error('no api');
+          const data = await res.json();
+          const dot = $('fmStatusDot');
+          const lbl = $('fmStatusLabel');
+          if (data.found) {
+            if (dot) dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0';
+            if (lbl) lbl.textContent = data.label ? `${data.label}` : '연결됨';
+          } else {
+            if (dot) dot.className = 'w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0';
+            if (lbl) lbl.textContent = '폴더 선택 필요';
+          }
+        } catch (_) {
+          const sec = $('fmLogoSearchSection');
+          if (sec) sec.classList.add('hidden');
+        }
+      }
+      async function runFmLogoSearch(query) {
+        const box = $('fmLogoResultsBox');
+        if (!box) return;
+        const q = (query || '').trim();
+        if (!q) { box.classList.add('hidden'); box.innerHTML = ''; return; }
+        try {
+          const res = await fetch(`/api/fm-logos/search?q=${encodeURIComponent(q)}`);
+          const data = await res.json();
+          if (!data.found) {
+            box.innerHTML = '<div class="p-2.5 text-[10px] text-amber-300">FM 로고팩 폴더를 찾지 못했습니다. 우측 [폴더] 버튼으로 지정해 주세요.</div>';
+            box.classList.remove('hidden');
+            return;
+          }
+          if (!data.items || data.items.length === 0) {
+            box.innerHTML = '<div class="p-2.5 text-[10px] text-slate-400">일치하는 팀이 없습니다. 영문명 또는 FM 고유 ID 숫자로도 검색해 보세요.</div>';
+            box.classList.remove('hidden');
+            return;
+          }
+          box.innerHTML = '';
+          for (const item of data.items) {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'w-full flex items-center gap-2.5 px-2.5 py-1.5 hover:bg-emerald-500/15 text-left transition-colors cursor-pointer';
+            btn.innerHTML = `
+              <div class="w-7 h-7 rounded bg-slate-950 border border-slate-800 flex items-center justify-center p-0.5 shrink-0">
+                <img src="${item.imageUrl}" alt="" class="w-full h-full object-contain" loading="lazy" />
+              </div>
+              <div class="min-w-0 flex-1">
+                <div class="text-[11px] font-bold text-slate-100 truncate">${item.nameKo} <span class="text-[10px] font-normal text-slate-400">${item.nameEn}</span></div>
+                <div class="text-[9px] text-slate-400 flex items-center gap-1.5">
+                  <span class="text-cyan-400 font-semibold">${item.league}</span>
+                  <span>·</span>
+                  <span class="font-mono">ID ${item.id}</span>
+                </div>
+              </div>
+              <span class="px-1.5 py-0.5 rounded text-[9px] font-bold ${item.variant === '기본' ? 'bg-emerald-500/20 text-emerald-300' : 'bg-slate-800 text-slate-300'} shrink-0">${item.variant}</span>
+            `;
+            btn.addEventListener('click', () => {
+              loadLogoSrc(item.imageUrl);
+              showToast(`FM 로고 적용됨: ${item.nameKo} (${item.variant})`, 'success');
+              box.classList.add('hidden');
+            });
+            box.appendChild(btn);
+          }
+          box.classList.remove('hidden');
+        } catch (err) {
+          box.innerHTML = '<div class="p-2.5 text-[10px] text-red-400">검색 중 오류가 발생했습니다.</div>';
+          box.classList.remove('hidden');
+        }
+      }
+      on('fmLogoSearchInput', 'input', (e) => {
+        clearTimeout(fmSearchTimer);
+        const val = e.target.value;
+        fmSearchTimer = setTimeout(() => runFmLogoSearch(val), 150);
+      });
+      on('fmLogoSearchInput', 'keydown', (e) => {
+        if (e.key === 'Enter') {
+          clearTimeout(fmSearchTimer);
+          runFmLogoSearch(e.target.value);
+        } else if (e.key === 'Escape') {
+          const box = $('fmLogoResultsBox');
+          if (box) box.classList.add('hidden');
+        }
+      });
+      on('fmPickFolderBtn', 'click', async () => {
+        try {
+          const res = await fetch('/api/fm-logos/pick-folder');
+          const data = await res.json();
+          if (!data.canceled && data.found) {
+            await refreshFmLogoStatus();
+            showToast(`FM 로고 폴더 변경됨: ${data.label}`, 'success');
+            const inp = $('fmLogoSearchInput');
+            if (inp && inp.value.trim()) runFmLogoSearch(inp.value);
+          }
+        } catch (_) {}
+      });
+      refreshFmLogoStatus();
+
+      // GitHub Release Auto-Update Check on Launch
+      let pendingUpdateUrl = '';
+      async function checkAppUpdateOnStartup() {
+        try {
+          const res = await fetch('/api/update/check');
+          if (!res.ok) return;
+          const data = await res.json();
+          if (!data.hasUpdate) return;
+          pendingUpdateUrl = data.downloadUrl || data.releaseUrl || '';
+          const badge = $('updateVersionBadge');
+          const title = $('updateReleaseTitle');
+          const notes = $('updateReleaseNotes');
+          const modal = $('updateModal');
+          if (badge) badge.textContent = `v${data.currentVersion} → v${data.latestVersion}`;
+          if (title) title.textContent = data.releaseName || `v${data.latestVersion} 릴리즈`;
+          if (notes) notes.textContent = data.releaseNotes || '새로운 업데이트가 출시되었습니다.';
+          if (modal) { modal.classList.remove('hidden'); modal.classList.add('flex'); }
+        } catch (_) {}
+      }
+      on('updateLaterBtn', 'click', () => {
+        const modal = $('updateModal');
+        if (modal) { modal.classList.add('hidden'); modal.classList.remove('flex'); }
+      });
+      on('updateDownloadBtn', 'click', async () => {
+        if (pendingUpdateUrl) {
+          await fetch(`/api/update/open?url=${encodeURIComponent(pendingUpdateUrl)}`).catch(() => {});
+          showToast('브라우저에서 새 버전 다운로드를 열었습니다.', 'success');
+        }
+        const modal = $('updateModal');
+        if (modal) { modal.classList.add('hidden'); modal.classList.remove('flex'); }
+      });
+      setTimeout(checkAppUpdateOnStartup, 1800);
+      on('bgmUploadInput', 'change', (e) => {
+        const f = e.target.files && e.target.files[0]; if (!f) return;
+        if (state.bgmUrl) URL.revokeObjectURL(state.bgmUrl);
+        state.bgmFile = f; state.bgmUrl = URL.createObjectURL(f); state.bgmAudioEl = new Audio(state.bgmUrl);
+        $('bgmLabel').textContent = f.name; $('clearBgmBtn').classList.remove('hidden');
+        showToast(`BGM 로드됨: ${f.name}`, 'success'); e.target.value = '';
+      });
+      on('clearBgmBtn', 'click', () => {
+        if (state.bgmAudioEl) try { state.bgmAudioEl.pause(); } catch (_) {}
+        if (state.bgmUrl) URL.revokeObjectURL(state.bgmUrl);
+        state.bgmFile = null; state.bgmUrl = null; state.bgmAudioEl = null;
+        $('bgmLabel').textContent = 'BGM 업로드 (MP3/WAV)'; $('clearBgmBtn').classList.add('hidden');
+      });
+      on('resetSettingsBtn', 'click', () => resetUserSettings());
+
+      on('cityLabelsToggle', 'change', (e) => { state.showCityLabels = e.target.checked; saveUserSettings(); renderLiveFrame(); });
+      on('highCloudToggle', 'change', (e) => { state.showHighClouds = e.target.checked; saveUserSettings(); renderLiveFrame(); });
+      on('mapLabelScaleSlider', 'input', (e) => { state.mapLabelScale = parseFloat(e.target.value); $('mapLabelScaleVal').textContent = `${state.mapLabelScale.toFixed(2)}x`; saveUserSettings(); renderLiveFrame(); });
+      on('rangeSlider', 'input', (e) => { state.heroRange = parseInt(e.target.value, 10); $('rangeVal').textContent = `${state.heroRange}m`; rebuildTrajectoryCurve(); saveUserSettings(); renderLiveFrame(); });
+      on('pitchSlider', 'input', (e) => { state.finalPitch = parseInt(e.target.value, 10); $('pitchVal').textContent = `${state.finalPitch}°`; saveUserSettings(); renderLiveFrame(); });
+      on('headingSlider', 'input', (e) => { state.finalHeading = parseInt(e.target.value, 10); $('headingVal').textContent = `${state.finalHeading}°`; saveUserSettings(); renderLiveFrame(); });
+      on('sweepSlider', 'input', (e) => { state.orbitSweep = parseInt(e.target.value, 10); $('sweepVal').textContent = `${state.orbitSweep}°`; saveUserSettings(); renderLiveFrame(); });
+      on('fovSlider', 'input', (e) => { state.teleFov = parseInt(e.target.value, 10); $('fovVal').textContent = `${state.teleFov}°`; saveUserSettings(); renderLiveFrame(); });
+      on('logoAltSlider', 'input', (e) => { state.logoAlt = parseInt(e.target.value, 10); $('logoAltVal').textContent = `${state.logoAlt}m`; saveUserSettings(); renderLiveFrame(); });
+      on('logoScaleSlider', 'input', (e) => { state.logoScale = parseFloat(e.target.value); $('logoScaleVal').textContent = `${state.logoScale.toFixed(2)}x`; saveUserSettings(); renderLiveFrame(); });
+      on('logoOffsetYSlider', 'input', (e) => { state.logoOffsetY = parseInt(e.target.value, 10); $('logoOffsetYVal').textContent = `${state.logoOffsetY}px`; saveUserSettings(); renderLiveFrame(); });
+
+      document.querySelectorAll('.side-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.textSide = btn.dataset.side;
+          document.querySelectorAll('.side-btn').forEach((b) => {
+            const act = b.dataset.side === state.textSide;
+            b.className = 'side-btn px-2 py-0.5 rounded-md text-[10px] cursor-pointer ' + (act ? 'font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40' : 'font-semibold bg-slate-900 text-slate-400 border border-slate-800 hover:text-white');
+          });
+          saveUserSettings();
+          renderLiveFrame();
+        });
+      });
+      on('textTypeDurSlider', 'input', (e) => { state.textTypeDur = parseFloat(e.target.value); $('textTypeDurVal').textContent = `${state.textTypeDur.toFixed(2)}s`; saveUserSettings(); renderLiveFrame(); });
+      on('textStartSlider', 'input', (e) => { state.textStartSec = parseFloat(e.target.value); $('textStartVal').textContent = `${state.textStartSec.toFixed(1)}s`; saveUserSettings(); renderLiveFrame(); });
+      on('textSizeSlider', 'input', (e) => { state.textSize = parseFloat(e.target.value); $('textSizeVal').textContent = `${state.textSize.toFixed(2)}x`; saveUserSettings(); renderLiveFrame(); });
+      on('textYawSlider', 'input', (e) => { state.textYawDeg = parseInt(e.target.value, 10); $('textYawVal').textContent = `${state.textYawDeg}°`; saveUserSettings(); renderLiveFrame(); });
+      on('textDistSlider', 'input', (e) => { state.textDistM = parseInt(e.target.value, 10); $('textDistVal').textContent = `${state.textDistM}m`; saveUserSettings(); renderLiveFrame(); });
+      on('textAltSlider', 'input', (e) => { state.textAltM = parseInt(e.target.value, 10); $('textAltVal').textContent = `${state.textAltM}m`; saveUserSettings(); renderLiveFrame(); });
+
+      document.querySelectorAll('.res-btn').forEach((btn) => btn.addEventListener('click', () => {
+        state.recordRes = btn.dataset.res;
+        document.querySelectorAll('.res-btn').forEach((b) => b.className = 'res-btn py-1 rounded-lg text-[10px] cursor-pointer ' + (b.dataset.res === state.recordRes ? 'font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-500/40' : 'font-semibold bg-slate-900 text-slate-400 border border-slate-800 hover:text-white'));
+        saveUserSettings();
+      }));
+      document.querySelectorAll('.fps-btn').forEach((btn) => btn.addEventListener('click', () => {
+        state.exportFps = parseInt(btn.dataset.fps, 10);
+        document.querySelectorAll('.fps-btn').forEach((b) => b.className = 'fps-btn py-1 rounded-lg text-[10px] cursor-pointer ' + (parseInt(b.dataset.fps, 10) === state.exportFps ? 'font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-500/40' : 'font-semibold bg-slate-900 text-slate-400 border border-slate-800 hover:text-white'));
+        saveUserSettings();
+      }));
+      document.querySelectorAll('.sse-btn').forEach((btn) => btn.addEventListener('click', () => {
+        state.offlineSse = parseInt(btn.dataset.sse, 10);
+        document.querySelectorAll('.sse-btn').forEach((b) => b.className = 'sse-btn py-1 rounded-lg text-[10px] cursor-pointer ' + (parseInt(b.dataset.sse, 10) === state.offlineSse ? 'font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-500/40' : 'font-semibold bg-slate-900 text-slate-400 border border-slate-800 hover:text-white'));
+        saveUserSettings();
+      }));
+      on('hybridRenderToggle', 'change', (e) => { state.useHybridRender = e.target.checked; saveUserSettings(); });
+      on('radialBlurToggle', 'change', (e) => { state.useRadialBlur = e.target.checked; saveUserSettings(); renderLiveFrame(); });
+      on('aaToggle', 'change', (e) => { state.useAA = e.target.checked; saveUserSettings(); });
+      on('fogToggle', 'change', (e) => { state.useFog = e.target.checked; saveUserSettings(); renderLiveFrame(); });
+
+      on('transportPlayBtn', 'click', () => { if (state.isPlaying) stopPlayback(false); else startPlayback({ fromStart:false, cinema:false }); });
+      on('timelineScrubber', 'input', (e) => { stopPlayback(false); state.currentTime = parseFloat(e.target.value); renderLiveFrame(); });
+      document.querySelectorAll('.jump-btn').forEach((btn) => btn.addEventListener('click', () => { stopPlayback(false); state.currentTime = parseFloat(btn.dataset.jump); renderLiveFrame(); }));
+
+      on('playIntroBtn', 'click', () => startPlayback({ fromStart:true, cinema:true }));
+      on('offlineMp4Btn', 'click', () => startOfflineMp4Render());
+      on('cancelRenderBtn', 'click', () => { state.cancelOfflineRender = true; });
+      on('recordWebmBtn', 'click', () => startPlayback({ fromStart:true, cinema:true, withWebm:true }));
+      window.addEventListener('resize', () => { if (viewer && !state.isOfflineRendering) { viewer.resize(); renderLiveFrame(); } });
+
+      // Apply initial preset immediately, then restore user's saved settings
+      if (presetSelect) presetSelect.value = 'camp_nou';
+      applyPreset('camp_nou');
+      loadUserSettings();
+      syncAllSettingControlsFromState();
+
+      // =====================================================================
+      // INITIALIZE CESIUMJS ENGINE
+      // =====================================================================
+      try {
+        if (typeof Cesium === 'undefined') throw new Error('CesiumJS CDN 로드 실패');
+        const esri = new Cesium.UrlTemplateImageryProvider({
+          url:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+          maximumLevel:19, credit:'Esri World Imagery',
+        });
+        viewer = new Cesium.Viewer('cesiumContainer', {
+          baseLayer:new Cesium.ImageryLayer(esri),
+          baseLayerPicker:false, geocoder:false, homeButton:false, sceneModePicker:false,
+          navigationHelpButton:false, animation:false, timeline:false, fullscreenButton:false,
+          infoBox:false, selectionIndicator:false, useDefaultRenderLoop:false,
+          contextOptions:{ webgl:{ preserveDrawingBuffer:true, antialias:true, powerPreference:'high-performance' } },
+        });
+        viewer.scene.globe.depthTestAgainstTerrain = false;
+        viewer.scene.skyAtmosphere.show = true;
+        viewer.scene.fog.enabled = state.useFog;
+        viewer.scene.msaaSamples = 1;
+        viewer.scene.postProcessStages.fxaa.enabled = false;
+
+        let savedKey = '';
+        try { savedKey = localStorage.getItem(API_KEY_STORAGE) || ''; } catch (_) {}
+        if (savedKey) { $('googleApiKeyInput').value = savedKey; enableGoogle3D(savedKey, true); }
+
+        renderLiveFrame();
+        requestAnimationFrame(mainLoop);
+      } catch (err) {
+        console.error('Cesium init error:', err);
+        showToast(`3D 엔진 초기화 오류: ${err.message}`, 'error');
+      }
+    });
+  </script>
+</body>
+</html>
