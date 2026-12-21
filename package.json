@@ -1,0 +1,40 @@
+{
+  "name": "stadium-aerial-intro",
+  "version": "8.7.8",
+  "description": "홈구장 항공뷰 인트로 생성기 (Hybrid Fast MP4 v2)",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "build": "electron-builder --win portable"
+  },
+  "build": {
+    "appId": "com.local.stadium-aerial-intro",
+    "productName": "홈구장 항공뷰 인트로 생성기",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "fm-clubs.json",
+      "assets/icon.png",
+      "renderer/**/*"
+    ],
+    "win": {
+      "icon": "assets/icon.ico",
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "홈구장_항공뷰_인트로_생성기_v${version}.exe"
+    }
+  },
+  "devDependencies": {
+    "electron": "^35.1.5",
+    "electron-builder": "^26.0.12"
+  }
+}
