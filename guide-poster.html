@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <title>홈구장 항공뷰 인트로 생성기 v8.7.8 사용 가이드</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@700;800;900&family=Noto+Sans+KR:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 1200px;
+      background: #030712;
+      color: #f1f5f9;
+      font-family: 'Noto Sans KR', sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    .poster {
+      width: 1200px;
+      padding: 48px 52px 44px;
+      background:
+        radial-gradient(ellipse 80% 35% at 50% 0%, rgba(16, 185, 129, 0.22), transparent 65%),
+        radial-gradient(ellipse 60% 30% at 85% 25%, rgba(6, 182, 212, 0.14), transparent 60%),
+        radial-gradient(ellipse 70% 30% at 15% 80%, rgba(16, 185, 129, 0.12), transparent 60%),
+        linear-gradient(180deg, #040814 0%, #070d1b 50%, #03060f 100%);
+      position: relative;
+      overflow: hidden;
+    }
+    .grid-bg {
+      position: absolute;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(148, 163, 184, 0.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(148, 163, 184, 0.04) 1px, transparent 1px);
+      background-size: 40px 40px;
+      pointer-events: none;
+    }
+    .content { position: relative; z-index: 2; }
+
+    /* Header */
+    .header {
+      display: flex;
+      align-items: center;
+      gap: 28px;
+      padding-bottom: 30px;
+      border-bottom: 1px solid rgba(51, 65, 85, 0.7);
+      margin-bottom: 30px;
+    }
+    .app-icon {
+      width: 112px;
+      height: 112px;
+      border-radius: 26px;
+      border: 2px solid rgba(16, 185, 129, 0.5);
+      box-shadow: 0 0 36px rgba(16, 185, 129, 0.35), 0 12px 30px rgba(0,0,0,0.6);
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+    .app-icon img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .header-text { flex: 1; }
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-family: 'Montserrat', 'Noto Sans KR', sans-serif;
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 0.12em;
+      color: #34d399;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+    .eyebrow .dot {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: #10b981;
+      box-shadow: 0 0 10px #10b981;
+    }
+    h1 {
+      font-size: 42px;
+      font-weight: 900;
+      letter-spacing: -0.03em;
+      line-height: 1.15;
+      color: #ffffff;
+      margin-bottom: 10px;
+    }
+    h1 span {
+      background: linear-gradient(90deg, #34d399, #22d3ee);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .subtitle {
+      font-size: 17px;
+      color: #94a3b8;
+      font-weight: 500;
+      margin-bottom: 14px;
+    }
+    .badges { display: flex; flex-wrap: wrap; gap: 8px; }
+    .badge {
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 700;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(51, 65, 85, 0.9);
+      color: #cbd5e1;
+    }
+    .badge.em { background: rgba(16, 185, 129, 0.14); border-color: rgba(16, 185, 129, 0.45); color: #6ee7b7; }
+    .badge.cy { background: rgba(6, 182, 212, 0.14); border-color: rgba(6, 182, 212, 0.45); color: #67e8f9; }
+
+    /* Grid */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 22px;
+      margin-bottom: 22px;
+    }
+    .card {
+      background: rgba(11, 15, 25, 0.88);
+      border: 1px solid rgba(51, 65, 85, 0.78);
+      border-radius: 22px;
+      padding: 24px 26px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+      position: relative;
+      overflow: hidden;
+    }
+    .card.highlight-em { border-color: rgba(16, 185, 129, 0.45); }
+    .card.highlight-cy { border-color: rgba(6, 182, 212, 0.45); }
+    .card-full { margin-bottom: 22px; }
+
+    .step-head {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .step-num {
+      font-family: 'Montserrat', sans-serif;
+      font-size: 13px;
+      font-weight: 900;
+      padding: 5px 11px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #10b981, #06b6d4);
+      color: #020617;
+      letter-spacing: 0.04em;
+      flex-shrink: 0;
+    }
+    .step-num.cy { background: linear-gradient(135deg, #06b6d4, #3b82f6); color: #fff; }
+    .step-title {
+      font-size: 21px;
+      font-weight: 800;
+      color: #ffffff;
+      letter-spacing: -0.02em;
+    }
+    .step-tag {
+      margin-left: auto;
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 8px;
+      background: rgba(30, 41, 59, 0.9);
+      color: #94a3b8;
+      border: 1px solid rgba(71, 85, 105, 0.6);
+    }
+    .step-tag.rec { background: rgba(16, 185, 129, 0.16); color: #6ee7b7; border-color: rgba(16, 185, 129, 0.4); }
+
+    .list { list-style: none; display: flex; flex-direction: column; gap: 10px; }
+    .list li {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      font-size: 14.5px;
+      line-height: 1.55;
+      color: #cbd5e1;
+    }
+    .list li .num {
+      width: 22px;
+      height: 22px;
+      border-radius: 7px;
+      background: rgba(16, 185, 129, 0.16);
+      border: 1px solid rgba(16, 185, 129, 0.4);
+      color: #34d399;
+      font-family: 'Montserrat', sans-serif;
+      font-size: 12px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
+    .list li .bullet {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #22d3ee;
+      flex-shrink: 0;
+      margin-top: 8px;
+    }
+    strong { color: #ffffff; font-weight: 700; }
+    .code {
+      display: inline-block;
+      padding: 1px 7px;
+      border-radius: 6px;
+      background: rgba(30, 41, 59, 0.95);
+      border: 1px solid rgba(71, 85, 105, 0.7);
+      font-family: 'Consolas', 'Noto Sans KR', monospace;
+      font-size: 13px;
+      color: #67e8f9;
+      font-weight: 600;
+    }
+    .tip-box {
+      margin-top: 14px;
+      padding: 11px 14px;
+      border-radius: 12px;
+      background: rgba(16, 185, 129, 0.08);
+      border: 1px solid rgba(16, 185, 129, 0.28);
+      font-size: 13px;
+      line-height: 1.5;
+      color: #a7f3d0;
+    }
+    .tip-box.cy {
+      background: rgba(6, 182, 212, 0.08);
+      border-color: rgba(6, 182, 212, 0.28);
+      color: #a5f3fc;
+    }
+
+    /* Sub-grid inside wide cards */
+    .sub-grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+      margin-top: 6px;
+    }
+    .mini-box {
+      background: rgba(15, 23, 42, 0.78);
+      border: 1px solid rgba(51, 65, 85, 0.7);
+      border-radius: 14px;
+      padding: 14px 16px;
+    }
+    .mini-box h3 {
+      font-size: 14.5px;
+      font-weight: 800;
+      color: #34d399;
+      margin-bottom: 8px;
+    }
+    .mini-box h3.cy { color: #38bdf8; }
+    .mini-box p {
+      font-size: 13px;
+      line-height: 1.55;
+      color: #cbd5e1;
+    }
+
+    .export-grid {
+      display: grid;
+      grid-template-columns: 1.35fr 1fr;
+      gap: 16px;
+      margin-top: 6px;
+    }
+
+    /* Footer */
+    .footer {
+      margin-top: 8px;
+      padding: 18px 24px;
+      border-radius: 16px;
+      background: rgba(15, 23, 42, 0.75);
+      border: 1px solid rgba(51, 65, 85, 0.7);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 13.5px;
+      color: #94a3b8;
+    }
+    .footer strong { color: #e2e8f0; }
+    .footer .ver {
+      font-family: 'Montserrat', sans-serif;
+      font-weight: 800;
+      color: #34d399;
+      font-size: 14px;
+    }
+  </style>
+</head>
+<body>
+  <div class="poster">
+    <div class="grid-bg"></div>
+    <div class="content">
+
+      <!-- HEADER -->
+      <div class="header">
+        <div class="app-icon">
+          <img src="assets/icon.png" alt="App Icon" />
+        </div>
+        <div class="header-text">
+          <div class="eyebrow"><span class="dot"></span>OFFICIAL USER GUIDE · PORTABLE WINDOWS APP</div>
+          <h1>홈구장 항공뷰 인트로 생성기 <span>v8.7.8</span></h1>
+          <div class="subtitle">설치 없이 .exe 하나로 완성하는 방송용 3D 홈구장 항공뷰 MP4 인트로 제작 가이드</div>
+          <div class="badges">
+            <span class="badge em">포터블 단일 EXE</span>
+            <span class="badge cy">Google 3D Tiles 지원</span>
+            <span class="badge em">FM 로컬 로고팩 자동 연동</span>
+            <span class="badge cy">WebCodecs 무결점 MP4</span>
+            <span class="badge">모든 설정 자동 저장</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- STEP 1 & STEP 2 -->
+      <div class="grid-2">
+        <!-- STEP 1: API KEY -->
+        <div class="card highlight-cy">
+          <div class="step-head">
+            <span class="step-num cy">STEP 01</span>
+            <h2 class="step-title">Google 3D API 키 발급 & 적용</h2>
+            <span class="step-tag rec">리얼 3D 추천</span>
+          </div>
+          <ul class="list">
+            <li><span class="num">1</span><span><strong>Google Cloud Console</strong> (<span class="code">console.cloud.google.com</span>) 접속 후 새 프로젝트 생성</span></li>
+            <li><span class="num">2</span><span>좌측 메뉴 <strong>API 및 서비스 &gt; 라이브러리</strong>에서 <span class="code">Map Tiles API</span> 검색 후 <strong>사용(Enable)</strong> 클릭</span></li>
+            <li><span class="num">3</span><span><strong>사용자 인증 정보 &gt; 사용자 인증 정보 만들기 &gt; API 키</strong> 클릭해 키(<span class="code">AIzaSy...</span>) 복사</span></li>
+            <li><span class="num">4</span><span>앱 좌측 상단 <strong>Google 3D 설정</strong> 클릭 → 키 붙여넣기 → <strong>Google 3D 적용</strong> (자동 저장됨)</span></li>
+          </ul>
+          <div class="tip-box cy">
+            <strong>TIP</strong> · API 키가 없어도 <strong>기본 위성 모드(무료)</strong>로 즉시 사용 가능합니다. 리얼한 3D 경기장 건물 입체감을 원하실 때만 Google 3D 키를 연결하세요!
+          </div>
+        </div>
+
+        <!-- STEP 2: STADIUM -->
+        <div class="card highlight-em">
+          <div class="step-head">
+            <span class="step-num">STEP 02</span>
+            <h2 class="step-title">원하는 홈구장 선택하기</h2>
+            <span class="step-tag">전세계 지원</span>
+          </div>
+          <ul class="list">
+            <li><span class="bullet"></span><span><strong>인기 구장 빠른 선택</strong>: 드롭다운에서 유명 구장 14개 프리셋을 원클릭으로 즉시 불러오기</span></li>
+            <li><span class="bullet"></span><span><strong>전세계 구장/클럽/도시 검색</strong>: 상단 OSM Global 검색창에 <span class="code">Wembley</span>, <span class="code">Anfield</span>, <span class="code">상암</span> 등을 입력해 검색</span></li>
+            <li><span class="bullet"></span><span><strong>구장 정보 커스텀</strong>: 팀명, 국가 코드(ISO), 구장명(줄바꿈은 <span class="code">/</span> 입력), 도시명, 위도/경도 자유 수정</span></li>
+            <li><span class="bullet"></span><span><strong>지면 높이 자동측정 (3D 타일 스냅)</strong>: 3D 구장이 뜨거나 묻힐 때 클릭하면 지면 고도를 자동 보정</span></li>
+          </ul>
+          <div class="tip-box">
+            <strong>TIP</strong> · 구장명 입력칸에 <span class="code">TOTTENHAM HOTSPUR / STADIUM</span>처럼 슬래시(<span class="code">/</span>)를 넣으면 3D 항공 텍스트가 깔끔하게 2줄로 표시됩니다.
+          </div>
+        </div>
+      </div>
+
+      <!-- STEP 3 & STEP 4 -->
+      <div class="grid-2">
+        <!-- STEP 3: LOGO -->
+        <div class="card highlight-em">
+          <div class="step-head">
+            <span class="step-num">STEP 03</span>
+            <h2 class="step-title">팀 로고 넣기 (FM 자동 연동)</h2>
+            <span class="step-tag rec">핵심 기능</span>
+          </div>
+          <ul class="list">
+            <li><span class="bullet"></span><span><strong>FM 로컬 로고 검색 (자동 탐지)</strong>: PC에 설치된 Football Manager 로고팩(<span class="code">graphics/logos</span>)을 자동 연결!</span></li>
+            <li><span class="bullet"></span><span>검색창에 <strong>한글/영문 팀명</strong>(<span class="code">아스날</span>, <span class="code">토트넘</span>, <span class="code">울산</span>) 또는 <strong>FM 고유 ID</strong>(<span class="code">602</span>)를 입력하면 썸네일 후보군이 즉시 표시됩니다.</span></li>
+            <li><span class="bullet"></span><span>원하는 로고(<span class="code">기본</span> / <span class="code">대체</span> / <span class="code">레트로</span>)를 클릭하면 탐색기 없이 바로 적용!</span></li>
+            <li><span class="bullet"></span><span><strong>직접 업로드</strong>: <span class="code">로고 PNG/SVG 업로드</span> 버튼으로 PC의 일반 이미지 파일도 불러올 수 있습니다.</span></li>
+          </ul>
+        </div>
+
+        <!-- STEP 4: BGM -->
+        <div class="card">
+          <div class="step-head">
+            <span class="step-num">STEP 04</span>
+            <h2 class="step-title">BGM(배경음악) 넣기</h2>
+            <span class="step-tag">MP3 / WAV</span>
+          </div>
+          <ul class="list">
+            <li><span class="bullet"></span><span><strong>BGM 업로드 (MP3/WAV)</strong> 버튼을 클릭해 원하는 배경음악 파일을 선택합니다.</span></li>
+            <li><span class="bullet"></span><span>하단 <strong>▶ 전체 인트로 재생 (20초 시네마)</strong>을 누르면 카메라 연출과 함께 음악이 자동 재생됩니다.</span></li>
+            <li><span class="bullet"></span><span><strong>무결점 MP4 렌더</strong> 시 업로드한 BGM이 영상 트랙에 자동으로 깔끔하게 합성되어 출력됩니다.</span></li>
+            <li><span class="bullet"></span><span>음악을 빼고 싶을 때는 우측 빨간색 <span class="code">제거</span> 버튼으로 즉시 해제할 수 있습니다.</span></li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- STEP 5: CAMERA & STAGING -->
+      <div class="card card-full">
+        <div class="step-head">
+          <span class="step-num">STEP 05</span>
+          <h2 class="step-title">카메라 각도 · 로고 · 3D 텍스트 연출 미세 조정</h2>
+          <span class="step-tag">자동 저장 · 기본값 초기화 지원</span>
+        </div>
+        <div class="sub-grid-3">
+          <div class="mini-box">
+            <h3>🎥 방송용 카메라 궤도</h3>
+            <p>
+              • <strong>히어로 거리</strong> (350~1200m): 최종 줌인 거리<br/>
+              • <strong>최종 각도</strong> (-40°~-14°): 내려다보는 틸트 각<br/>
+              • <strong>최종 방위각 &amp; 선회 각도</strong>: 구장 회전 방향/범위<br/>
+              • <strong>망원 화각 (FOV)</strong>: 낮을수록 방송 중계 느낌<br/>
+              • <strong>지도 도시명 / 고고도 구름 톤</strong> ON/OFF
+            </p>
+          </div>
+          <div class="mini-box">
+            <h3>🛡️ 히어로 로고 (5.8초~)</h3>
+            <p>
+              • <strong>높이 (m)</strong>: 경기장 위 로고가 떠 있는 고도<br/>
+              • <strong>크기 (0.25x~1.2x)</strong>: 로고 스케일 조절<br/>
+              • <strong>Y 보정 (px)</strong>: 화면 상하 위치 미세 이동<br/>
+              • <strong>지도 로고/도시명 크기</strong>: 1.2s~4.5s 고고도 구간 스케일 별도 조절 가능
+            </p>
+          </div>
+          <div class="mini-box">
+            <h3 class="cy">✨ 구장명 3D 항공 텍스트</h3>
+            <p>
+              • <strong>배치 선택</strong>: <span class="code">우측</span> / <span class="code">좌측</span> / <span class="code">숨김</span><br/>
+              • <strong>시작 시점 &amp; 타이핑 완료</strong>: 등장 타이밍 조절<br/>
+              • <strong>3D 크기 &amp; 입체각 (Yaw)</strong>: 원근 입체감 설정<br/>
+              • <strong>좌우 거리 &amp; 공중 높이</strong>: 구장 옆 텍스트 위치<br/>
+              • <span class="code">ESC</span> 키로 UI 숨김(시네마 모드) 가능
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <!-- STEP 6: EXPORT / DOWNLOAD -->
+      <div class="card card-full highlight-cy">
+        <div class="step-head">
+          <span class="step-num cy">STEP 06</span>
+          <h2 class="step-title">영상 다운로드 &amp; MP4 렌더 옵션</h2>
+          <span class="step-tag rec">Hybrid Fast MP4 v2</span>
+        </div>
+        <div class="export-grid">
+          <div class="mini-box">
+            <h3 class="cy">🎬 무결점 MP4 렌더 (오프라인 · 강력 추천)</h3>
+            <p>
+              프레임 단위로 정밀 캡처해 <strong>끊김·프레임 드롭 0%</strong>의 방송급 MP4를 생성합니다.<br/><br/>
+              • <strong>해상도 / FPS</strong>: <span class="code">720p</span> / <span class="code">1080p</span> · <span class="code">30fps</span> / <span class="code">60fps</span><br/>
+              • <strong>3D 타일 정밀도 (SSE)</strong>: <span class="code">표준(6)</span> / <span class="code">고화질(4)</span> / <span class="code">초고화질(2)</span><br/>
+              • <strong>하이브리드 고속 렌더 (ON 추천)</strong>: 착지(5.2~7.2s) + 텍스트 구간은 정밀 렌더, 나머지 구간은 고속 처리로 화질과 속도를 모두 확보!<br/>
+              • <strong>후처리 효과</strong>: 방사형 줌 블러 · MSAA 4x+FXAA · 지평선 대기 안개
+            </p>
+          </div>
+          <div class="mini-box">
+            <h3>🔴 실시간 녹화 (.mp4) &amp; 타임라인</h3>
+            <p>
+              • <strong>실시간 (.mp4)</strong>: 화면 재생과 동시에 빠르게 테스트용 영상을 저장할 때 유용합니다.<br/><br/>
+              • <strong>하단 타임라인 스크러버</strong>: 원하는 초(0s~20s)로 직접 드래그해 구도·로고·텍스트 위치를 미리 확인한 뒤 렌더링하세요.<br/><br/>
+              • <strong>저장 위치</strong>: 렌더링이 끝나면 MP4 파일이 즉시 다운로드/저장됩니다.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <!-- FOOTER -->
+      <div class="footer">
+        <div>
+          <strong>포터블 실행 안내</strong> · 단일 <span class="code">.exe</span> 파일은 바탕화면·폴더·USB 어디로 옮겨도 바로 실행되며, API 키와 연출 설정은 자동 유지됩니다.
+        </div>
+        <div class="ver">STADIUM AERIAL INTRO v8.7.8</div>
+      </div>
+
+    </div>
+  </div>
+</body>
+</html>
